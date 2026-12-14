@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# docker-compose.yml
+#
+# WHAT IS THIS FILE?
+# A list of "containers" (little running boxes) that Docker should start for us.
+# Right now we only have ONE box: the PostgreSQL database.
+# Later we will add more boxes to this same file (backend, frontend, ...).
+#
+# WHERE DO I RUN IT?
+# On YOUR computer, in a terminal, inside the folder that holds this file
+# (the wasel_db folder). You need Docker Desktop installed and open.
+#
+# HOW DO I RUN IT?
+#   docker compose up -d        <- start the database in the background
+#   docker compose ps           <- check it is running (should say "healthy")
+#   docker compose logs db      <- read what the database says
+#   docker compose down         <- stop it (your data is kept)
+#   docker compose down -v      <- stop it AND delete all data (fresh start)
+# ---------------------------------------------------------------------------
+
+services:
+  # "db" is just the NAME of this box. Other boxes will find it by this name.
+  db:
+    # The recipe (image) to cook from. This is the official PostgreSQL 16.
+    # Docker downloads it from the internet the first time.
+    image: postgres:16
+
+    # Restart the database by itself if the computer reboots or it crashes.
+    restart: unless-stopped
+
+    # These settings are read from the file called ".env" (next to this file).
+    # Postgres uses them ONLY the first time, to create the first user and database.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    # "5432:5432" means: computer port 5432 -> box port 5432.
+    # Think of a port as a door number. It lets your Python code (running on
+    # your computer) knock on the database box using "localhost:5432".
+    ports:
+      - "5432:5432"
+
+    volumes:
+      # A "volume" is a folder that lives OUTSIDE the box. Without it, all your
+      # orders would disappear when the box is deleted. With it, they stay.
+      - wasel_pgdata:/var/lib/postgresql/data
+
+      # Any .sql file in this folder is run automatically, in alphabetical
+      # order (01_ before 02_), but ONLY the very first time the database is
+      # created (when the volume is empty). That is how our tables and sample
+      # orders get created without you typing anything.
+      - ./sql:/docker-entrypoint-initdb.d:ro
+
+    # Docker asks the database "are you ready?" every 5 seconds.
+    # "docker compose ps" then shows "healthy" when it can accept connections.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+# The named volume used above. Docker creates and manages it for us.
+volumes:
+  wasel_pgdata:

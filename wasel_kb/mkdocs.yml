@@ -1,0 +1,26 @@
+site_name: Wasel Knowledge Base
+nav:
+  - English:
+      - Overview: en/overview.md
+      - Service areas: en/service-areas.md
+      - Package rules: en/package-rules.md
+      - Pricing: en/pricing.md
+      - Creating a request: en/creating-a-request.md
+      - Photo check: en/photo-validation.md
+      - Editing, cancelling and refunds: en/cancellation-and-refunds.md
+      - Delivery process: en/delivery-process.md
+      - Tracking: en/tracking.md
+      - Problems and claims: en/problems-and-claims.md
+      - Support and privacy: en/support-and-privacy.md
+  - العربية:
+      - نظرة عامة: ar/overview.md
+      - مناطق الخدمة: ar/service-areas.md
+      - قواعد الطرود: ar/package-rules.md
+      - التسعير: ar/pricing.md
+      - إنشاء طلب توصيل: ar/creating-a-request.md
+      - فحص الصورة: ar/photo-validation.md
+      - التعديل والإلغاء واسترداد الأموال: ar/cancellation-and-refunds.md
+      - عملية التوصيل: ar/delivery-process.md
+      - تتبع الطلب: ar/tracking.md
+      - المشكلات والمطالبات: ar/problems-and-claims.md
+      - الدعم والخصوصية: ar/support-and-privacy.md

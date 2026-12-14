@@ -1,0 +1,182 @@
+-- ===========================================================================
+-- 02_seed.sql   (SAMPLE DATA, all fake, for testing the chatbot tools)
+--
+-- Runs automatically right after 01_schema.sql on the first start.
+-- It creates 3 fake users and 13 fake orders. There is one order for every
+-- status, plus special cases for the chatbot rules:
+--
+--   1003 confirmed 5 min ago   -> INSIDE the 15-minute window (free edit/cancel)
+--   1004 confirmed 40 min ago  -> OUTSIDE the window (no edit, 50 EGP to cancel)
+--   1006 picked_up             -> cancel is NOT allowed any more
+--
+-- IMPORTANT: times are written as "now() minus X minutes". So they are right
+-- on the day you create the database, but "5 minutes ago" becomes older as
+-- time passes. For a fresh start run:  docker compose down -v  then  up -d
+-- ===========================================================================
+
+-- The triggers from 01_schema.sql would write ONE history row per order, all
+-- with the time "now". Here we want a nice story with different times, so we
+-- turn the triggers off for this file only, and write the diary ourselves.
+SET session_replication_role = replica;
+
+
+-- ---------------------------------------------------------------------------
+-- 3 fake senders (users 1, 2, 3). Phone numbers are not real.
+-- ---------------------------------------------------------------------------
+INSERT INTO users (user_id, name, phone, email) VALUES
+    (1, 'Sara Hassan', '01000000001', 'sara@example.com'),
+    (2, 'Omar Khaled', '01000000002', 'omar@example.com'),
+    (3, 'Mona Adel',   '01000000003', 'mona@example.com');
+
+
+-- ---------------------------------------------------------------------------
+-- 13 fake orders. Column order:
+-- order_id, sender_id, receiver_phone, pickup, destination, size, weight,
+-- fragile, price, cancellation_fee, status, created_at, confirmed_at,
+-- current_lat, current_lng, estimated_arrival
+-- ---------------------------------------------------------------------------
+INSERT INTO orders (
+    order_id, sender_id, receiver_phone, pickup_address, destination_address,
+    size_category, weight_kg, is_fragile, price_egp, cancellation_fee_egp,
+    status, created_at, confirmed_at, current_lat, current_lng, estimated_arrival
+) VALUES
+-- 1001: just created, not confirmed yet (confirmed_at is empty)
+(1001, 1, '01100000001', 'Smouha, Alexandria', 'Sidi Gaber, Alexandria',
+ 'small', 1.5, FALSE, 60, 0,
+ 'created', now() - interval '2 minutes', NULL, NULL, NULL, NULL),
+
+-- 1002: photo was unclear, waiting for a person to review it
+(1002, 1, '01100000002', 'Smouha, Alexandria', 'Miami, Alexandria',
+ 'medium', 4.0, TRUE, 85, 0,
+ 'photo_review', now() - interval '10 minutes', NULL, NULL, NULL, NULL),
+
+-- 1003: confirmed 5 minutes ago -> INSIDE the 15-minute window
+(1003, 1, '01100000003', 'Smouha, Alexandria', 'Stanley, Alexandria',
+ 'small', 2.0, FALSE, 70, 0,
+ 'confirmed', now() - interval '8 minutes', now() - interval '5 minutes', NULL, NULL,
+ now() + interval '40 minutes'),
+
+-- 1004: confirmed 40 minutes ago, car not here yet -> OUTSIDE the window
+(1004, 2, '01100000004', 'Mansheya, Alexandria', 'Agami, Alexandria',
+ 'large', 12.0, FALSE, 140, 0,
+ 'confirmed', now() - interval '45 minutes', now() - interval '40 minutes', NULL, NULL,
+ now() + interval '50 minutes'),
+
+-- 1005: car is driving to the sender to collect the package
+(1005, 2, '01100000005', 'Mansheya, Alexandria', 'Sporting, Alexandria',
+ 'medium', 5.5, FALSE, 95, 0,
+ 'heading_to_pickup', now() - interval '30 minutes', now() - interval '28 minutes',
+ 31.2001, 29.9187, now() + interval '45 minutes'),
+
+-- 1006: package is IN the car -> cancel is not allowed
+(1006, 1, '01100000006', 'Smouha, Alexandria', 'Montazah, Alexandria',
+ 'medium', 6.0, TRUE, 110, 0,
+ 'picked_up', now() - interval '60 minutes', now() - interval '57 minutes',
+ 31.2156, 29.9553, now() + interval '30 minutes'),
+
+-- 1007: car is on the road to the receiver
+(1007, 3, '01100000007', 'Smouha, Alexandria', 'Borg El Arab, Alexandria',
+ 'large', 15.0, FALSE, 180, 0,
+ 'in_transit', now() - interval '90 minutes', now() - interval '87 minutes',
+ 31.1000, 29.7500, now() + interval '25 minutes'),
+
+-- 1008: car reached the destination, waiting for the receiver's OTP
+(1008, 3, '01100000008', 'Sidi Gaber, Alexandria', 'Gleem, Alexandria',
+ 'small', 1.0, FALSE, 55, 0,
+ 'arrived', now() - interval '120 minutes', now() - interval '117 minutes',
+ 31.2333, 29.9667, now()),
+
+-- 1009: delivered yesterday
+(1009, 2, '01100000009', 'Mansheya, Alexandria', 'Smouha, Alexandria',
+ 'medium', 3.0, FALSE, 80, 0,
+ 'delivered', now() - interval '1 day', now() - interval '1 day' + interval '3 minutes',
+ 31.2156, 29.9553, NULL),
+
+-- 1010: cancelled AFTER the first 15 minutes -> the 50 EGP fee was charged
+(1010, 1, '01100000010', 'Smouha, Alexandria', 'Stanley, Alexandria',
+ 'small', 2.5, FALSE, 65, 50,
+ 'cancelled', now() - interval '3 hours', now() - interval '178 minutes', NULL, NULL, NULL),
+
+-- 1011: rejected because the photo showed a person
+(1011, 3, '01100000011', 'Smouha, Alexandria', 'Miami, Alexandria',
+ 'medium', 4.5, FALSE, 90, 0,
+ 'rejected', now() - interval '2 hours', NULL, NULL, NULL, NULL),
+
+-- 1012: the receiver did not take it, package is going back to the sender
+(1012, 2, '01100000012', 'Mansheya, Alexandria', 'Agami, Alexandria',
+ 'medium', 5.0, FALSE, 100, 0,
+ 'returning', now() - interval '5 hours', now() - interval '297 minutes',
+ 31.1800, 29.8800, now() + interval '35 minutes'),
+
+-- 1013: back with the sender
+(1013, 1, '01100000013', 'Smouha, Alexandria', 'Sidi Bishr, Alexandria',
+ 'small', 1.2, FALSE, 60, 0,
+ 'returned', now() - interval '2 days', now() - interval '2 days' + interval '4 minutes',
+ 31.2156, 29.9553, NULL);
+
+-- Tell the number-counter to continue after 1013, so the next real order
+-- gets 1014 (we gave the IDs by hand above, so the counter did not move).
+SELECT setval(pg_get_serial_sequence('orders', 'order_id'), 1013);
+SELECT setval(pg_get_serial_sequence('users', 'user_id'), 3);
+
+
+-- ---------------------------------------------------------------------------
+-- The diary (status_history). Each line = (order, status, minutes after the
+-- order was created). The time is worked out from created_at.
+-- ---------------------------------------------------------------------------
+INSERT INTO status_history (order_id, status, changed_at)
+SELECT o.order_id, v.status::order_status, o.created_at + v.mins * interval '1 minute'
+FROM (VALUES
+    (1001, 'created', 0),
+
+    (1002, 'created', 0), (1002, 'photo_review', 1),
+
+    (1003, 'created', 0), (1003, 'confirmed', 3),
+
+    (1004, 'created', 0), (1004, 'confirmed', 5),
+
+    (1005, 'created', 0), (1005, 'confirmed', 2), (1005, 'heading_to_pickup', 4),
+
+    (1006, 'created', 0), (1006, 'confirmed', 3), (1006, 'heading_to_pickup', 5),
+    (1006, 'picked_up', 15),
+
+    (1007, 'created', 0), (1007, 'confirmed', 3), (1007, 'heading_to_pickup', 5),
+    (1007, 'picked_up', 20), (1007, 'in_transit', 22),
+
+    (1008, 'created', 0), (1008, 'confirmed', 3), (1008, 'heading_to_pickup', 5),
+    (1008, 'picked_up', 15), (1008, 'in_transit', 17), (1008, 'arrived', 60),
+
+    (1009, 'created', 0), (1009, 'confirmed', 3), (1009, 'heading_to_pickup', 5),
+    (1009, 'picked_up', 15), (1009, 'in_transit', 17), (1009, 'arrived', 45),
+    (1009, 'delivered', 50),
+
+    (1010, 'created', 0), (1010, 'confirmed', 2), (1010, 'cancelled', 70),
+
+    (1011, 'created', 0), (1011, 'photo_review', 1), (1011, 'rejected', 20),
+
+    (1012, 'created', 0), (1012, 'confirmed', 3), (1012, 'heading_to_pickup', 5),
+    (1012, 'picked_up', 15), (1012, 'in_transit', 17), (1012, 'arrived', 40),
+    (1012, 'returning', 55),
+
+    (1013, 'created', 0), (1013, 'confirmed', 4), (1013, 'heading_to_pickup', 6),
+    (1013, 'picked_up', 16), (1013, 'in_transit', 18), (1013, 'arrived', 50),
+    (1013, 'returning', 65), (1013, 'returned', 120)
+) AS v(order_id, status, mins)
+JOIN orders o ON o.order_id = v.order_id;
+
+
+-- ---------------------------------------------------------------------------
+-- Fake results from the image check (YOLO).
+-- ---------------------------------------------------------------------------
+INSERT INTO photo_checks (order_id, result, reason, checked_at)
+SELECT o.order_id, v.result::photo_result, v.reason, o.created_at + interval '30 seconds'
+FROM (VALUES
+    (1003, 'approved',      NULL),
+    (1002, 'manual_review', 'object not clear, a person must check'),
+    (1011, 'rejected',      'person detected in the photo')
+) AS v(order_id, result, reason)
+JOIN orders o ON o.order_id = v.order_id;
+
+
+-- Turn the triggers back on. From now on the robots work for every change.
+SET session_replication_role = DEFAULT;

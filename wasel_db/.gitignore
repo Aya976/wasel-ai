@@ -1,0 +1,4 @@
+# Secrets and local stuff: never upload these to GitHub.
+.env
+__pycache__/
+.venv/
