@@ -7,13 +7,17 @@ Setup:
 Run:
     python ingest.py
 """
+from pathlib import Path
+
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
 
 from chunking import load_chunks
 
 COLLECTION = "wasel_kb"
-PERSIST_DIR = "chroma_db"
+# Absolute path, so the store is found no matter which folder Python runs from
+# (the agent runs from wasel_agent, not from wasel_kb).
+PERSIST_DIR = str(Path(__file__).parent / "chroma_db")
 
 
 def get_store() -> Chroma:
@@ -37,7 +41,7 @@ def ingest() -> Chroma:
     return store
 
 
-def search(query: str, lang: str | None = None, k: int = 4):
+def search(query: str, lang: str | None = None, k: int = 5):
     """Retrieve the k best chunks. Pass lang="en" or "ar" to search one language only
     (use the language the user wrote in)."""
     flt = {"lang": lang} if lang else None

@@ -27,7 +27,7 @@ def section_key(chunk_id: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--k", type=int, default=4, help="how many chunks to retrieve (default 4)")
+    parser.add_argument("--k", type=int, default=5, help="how many chunks to retrieve (default 5)")
     args = parser.parse_args()
 
     chunks = load_chunks()
