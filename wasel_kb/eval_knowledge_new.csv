@@ -1,0 +1,51 @@
+﻿id,lang,question,expected_chunks,expected_sections_en
+K01,en,What is Wasel and how do you deliver packages?,overview#0;overview#1,overview: What Wasel is | overview: How a delivery works
+K02,en,What are your working hours?,overview#3,overview: Working hours
+K03,en,Which areas do you cover?,service-areas#0,service-areas: Where Wasel delivers
+K04,en,What is the biggest and heaviest package I can send?,package-rules#0,package-rules: Maximum package size and weight
+K05,en,"What are the small, medium and large sizes?",package-rules#1,package-rules: Package size categories
+K06,en,Can I send perfume?,package-rules#2,package-rules: Prohibited items
+K07,en,How should I pack my item?,package-rules#4,package-rules: Packaging requirements
+K08,en,How much does a 12 km delivery cost?,pricing#3;pricing#1,pricing: Price example | pricing: Distance charge
+K09,en,Are there any extra fees?,pricing#4,pricing: Other fees
+K10,en,How can I pay?,pricing#6,pricing: Payment methods
+K11,en,What happens if my photo is rejected?,photo-validation#2,photo-validation: Photo rejected
+K12,en,Until when can I cancel my order for free?,cancellation-and-refunds#1,cancellation-and-refunds: Cancelling an order
+K13,en,How does the receiver confirm delivery?,delivery-process#2,delivery-process: Delivery and receiver confirmation
+K14,en,What happens if the receiver doesn't open the car?,problems-and-claims#0,problems-and-claims: Receiver does not collect the package
+K15,en,What if my package arrives damaged?,problems-and-claims#1;problems-and-claims#3,problems-and-claims: Damaged package | problems-and-claims: Compensation for damaged or lost packages
+K16,en,What is your refund policy?,cancellation-and-refunds#3,cancellation-and-refunds: Refund policy
+K17,en,What if the car is late?,problems-and-claims#4,problems-and-claims: Delayed car or technical problem
+K18,en,How can I contact customer support?,support-and-privacy#0,support-and-privacy: Contacting customer support
+K19,en,How can I contact Wasel customer support?,support-and-privacy#0,support-and-privacy: Contacting customer support
+K20,en,What data do you keep about me and my photos?,support-and-privacy#2,support-and-privacy: Privacy
+K21,ar,من يستطيع استخدام واصل، الأفراد أم الشركات؟,overview#2,overview: Who can use Wasel
+K22,ar,هل يمكن التوصيل بين أي منطقتين في القاهرة الكبرى؟,service-areas#0,service-areas: Where Wasel delivers
+K23,ar,ماذا يحدث لو العنوان خارج منطقة الخدمة؟,service-areas#1,service-areas: Deliveries outside Greater Cairo
+K24,ar,ما هو أقصى وزن للطرد؟,package-rules#0,package-rules: Maximum package size and weight
+K25,ar,هل يمكنني إرسال أشياء زجاجية؟,package-rules#3,package-rules: Fragile items and liquids
+K26,ar,هل يمكن وضع حيوان أو شخص داخل الطرد؟,package-rules#5;package-rules#2,package-rules: People and animals in a package | package-rules: Prohibited items
+K27,ar,كم تكلفة التوصيل لمسافة 12 كم؟,pricing#3;pricing#1,pricing: Price example | pricing: Distance charge
+K28,ar,هل يوجد كود خصم؟,pricing#5,pricing: Discounts and promo codes
+K29,ar,هل أعرف السعر قبل تأكيد الطلب؟,pricing#7,pricing: Seeing the price before confirming
+K30,ar,ما هي خطوات إنشاء طلب توصيل؟,creating-a-request#0,creating-a-request: Steps to create a request on the website
+K31,ar,ماذا أحتاج أن أدخل عند إنشاء الطلب؟,creating-a-request#1,creating-a-request: Information the sender must enter
+K32,ar,كم يستغرق التوصيل؟,delivery-process#0,delivery-process: Estimated delivery time
+K33,ar,كيف يتم استلام الطرد مني؟,delivery-process#1,delivery-process: Pickup from the sender
+K34,ar,هل تصلني إشعارات عن الطلب؟,delivery-process#3,delivery-process: Notifications
+K35,ar,كيف أتتبع طلبي؟,tracking#2;tracking#3,tracking: How the sender tracks an order | tracking: How the receiver tracks an order
+K36,ar,ماذا لو الصورة لا تطابق ما بداخل الطرد؟,problems-and-claims#5;problems-and-claims#6,problems-and-claims: Item does not match the photo: weight check at pickup | problems-and-claims: Item does not match the photo: receiver report
+K37,ar,هل يمكنني تعديل طلبي بعد تأكيده؟,cancellation-and-refunds#0,cancellation-and-refunds: Editing an order
+K38,ar,ما هي حالات الطلب بالترتيب؟,tracking#0,tracking: Order statuses in order
+K39,ar,ما اسم الخدمة وماذا تقدم؟,overview#0;overview#1,overview: What Wasel is | overview: How a delivery works
+K40,ar,هل يمكنني إرسال طرد إلى الإسكندرية؟,service-areas#1;service-areas#0,service-areas: Deliveries outside Greater Cairo | service-areas: Where Wasel delivers
+K41,mixed,ازاي أعمل cancel للطلب؟,cancellation-and-refunds#1,cancellation-and-refunds: Cancelling an order
+K42,mixed,الـ OTP بيتبعت لمين وبيتكتب فين؟,delivery-process#2;delivery-process#1,delivery-process: Delivery and receiver confirmation | delivery-process: Pickup from the sender
+K43,mixed,عايز أبعت laptop ينفع؟,package-rules#3;package-rules#2,package-rules: Fragile items and liquids | package-rules: Prohibited items
+K44,mixed,الـ delivery بياخد قد إيه؟,delivery-process#0,delivery-process: Estimated delivery time
+K45,mixed,سعر التوصيل لـ 20 كم كام؟,pricing#1;pricing#0,pricing: Distance charge | pricing: How the price is calculated
+K46,mixed,هل بتوصلوا الجيزة؟,service-areas#0,service-areas: Where Wasel delivers
+K47,mixed,عايز أتتبع الـ order بتاعي,tracking#2;tracking#3,tracking: How the sender tracks an order | tracking: How the receiver tracks an order
+K48,mixed,لو الـ receiver مردش على الباب أعمل إيه؟,problems-and-claims#0,problems-and-claims: Receiver does not collect the package
+K49,mixed,لو الطرد اتكسر هاخد refund؟,problems-and-claims#1;problems-and-claims#3;cancellation-and-refunds#3,problems-and-claims: Damaged package | problems-and-claims: Compensation for damaged or lost packages | cancellation-and-refunds: Refund policy
+K50,mixed,الـ photo اترفضت ليه وأعمل إيه؟,photo-validation#2;photo-validation#3,photo-validation: Photo rejected | photo-validation: Photo unclear and manual review

@@ -1,0 +1,19 @@
+id,lang,question,expected_chunks,expected_sections_en
+N01,en,Do you deliver to Mansoura?,service-areas#1,service-areas: Deliveries outside Greater Cairo
+N02,ar,عندي مشوار من طنطا للقاهرة، تنفع تتبعت؟,service-areas#1,service-areas: Deliveries outside Greater Cairo
+N03,ar,ينفع أبعت موبايل؟,package-rules#3;package-rules#2,package-rules: Fragile items and liquids | package-rules: Prohibited items
+N04,en,Can I send a birthday cake?,package-rules#2,package-rules: Prohibited items
+N05,ar,عايز أبعت فلوس لأخويا,package-rules#2,package-rules: Prohibited items
+N06,en,"My box is 40 cm long, will you take it?",package-rules#0,package-rules: Maximum package size and weight
+N07,ar,الأوردر اتأكد من ساعة، ينفع ألغيه؟,cancellation-and-refunds#1,cancellation-and-refunds: Cancelling an order
+N08,en,I typed the wrong destination address. Can I fix it?,cancellation-and-refunds#0,cancellation-and-refunds: Editing an order
+N09,ar,فلوسي هترجع امتى لو لغيت؟,cancellation-and-refunds#3,cancellation-and-refunds: Refund policy
+N10,mixed,لو اتأخرت في تحميل الـ package العربية هتمشي؟,delivery-process#1,delivery-process: Pickup from the sender
+N11,en,Will you send me an SMS when the car arrives?,delivery-process#3,delivery-process: Notifications
+N12,mixed,الـ receiver محتاج account عشان يعمل track؟,tracking#3,tracking: How the receiver tracks an order
+N13,en,It says my order ID does not exist,tracking#4,tracking: Order ID not found
+N14,ar,الصورة طلعت مهزوزة ومش واضحة، ايه اللي هيحصل؟,photo-validation#3,photo-validation: Photo unclear and manual review
+N15,ar,بتقبلوا الدفع كاش؟,pricing#6,pricing: Payment methods
+N16,ar,في خصم لأول مرة استخدم فيها الخدمة؟,pricing#5,pricing: Discounts and promo codes
+N17,mixed,3ayez a3raf el tawseel beyakhod wa2t ad eh,delivery-process#0,delivery-process: Estimated delivery time
+N18,en,My pakage got lost. Who do I talk to?,problems-and-claims#2,problems-and-claims: Lost package

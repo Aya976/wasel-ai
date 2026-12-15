@@ -12,22 +12,22 @@ A package is charged as the smallest size category it fits into. Weight does not
 - Medium: up to 25×25×25 cm. +15 EGP.
 - Large: up to 30×30×30 cm. +30 EGP.
 
-## Prohibited items
+## What you can and cannot send
 
-These items cannot be sent with Wasel:
+You can send any legal item that is not on this list. These items are prohibited and cannot be sent with Wasel:
 
 - Weapons and explosives.
-- People, animals and any other living thing.
+- People, animals (including pets) and any other living thing.
 - Alcohol.
 - Illegal drugs.
 - Flammable items, aerosols and perfume.
-- Cash and payment cards.
-- Perishable food.
+- Cash (money) and payment cards (bank or credit cards).
+- Perishable food (for example cooked meals and fresh food).
 - Anything that is illegal in Egypt.
 
 ## Fragile items and liquids
 
-Fragile items and non-flammable liquids (for example water or juice) are allowed only if the sender declares them as fragile when creating the request. Any other legal item is allowed.
+Fragile items and non-flammable liquids (for example water or juice) are allowed only if the sender declares them as fragile when creating the request.
 
 ## Packaging requirements
 
