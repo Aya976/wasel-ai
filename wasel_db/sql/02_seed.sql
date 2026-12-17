@@ -15,12 +15,13 @@
 -- ===========================================================================
 
 -- PRICES AND WEIGHTS: every price follows the pricing doc (50 EGP start fee +
--- distance fee + size fee), worked out for these route distances, and every
--- weight is within the 3 kg limit:
---   1001 6 km | 1002 18 km | 1003 12 km | 1004 32 km | 1005 4 km | 1006 38 km
---   1007 45 km | 1008 14 km | 1009 16 km | 1010 12 km | 1011 18 km | 1012 32 km
---   1013 5 km
--- (The database does not store the distance. It is only used to pick the price.)
+-- distance fee + size fee), using the shortest route on the project map
+-- (wasel_agent/map_data.json). Every weight is within the 3 kg limit.
+--   1001 16.2 km | 1002 33.3 km | 1003 19.5 km | 1004 31.0 km
+--   1005 21.2 km | 1006 16.8 km | 1007 33.3 km | 1008 27.6 km
+--   1009 36.8 km | 1010 19.5 km | 1011 33.3 km | 1012 31.0 km
+--   1013 16.2 km
+-- (The database does not store the distance. It is only used to work out prices.)
 
 -- The triggers from 01_schema.sql would write ONE history row per order, all
 -- with the time "now". Here we want a nice story with different times, so we
@@ -50,75 +51,75 @@ INSERT INTO orders (
 ) VALUES
 -- 1001: just created, not confirmed yet (confirmed_at is empty)
 (1001, 1, '01100000001', 'Nasr City, Cairo', 'Heliopolis, Cairo',
- 'small', 1.5, FALSE, 98, 0,
+ 'small', 1.5, FALSE, 213.4, 0,
  'created', now() - interval '2 minutes', NULL, NULL, NULL, NULL),
 
 -- 1002: photo was unclear, waiting for a person to review it
 (1002, 1, '01100000002', 'Nasr City, Cairo', 'Maadi, Cairo',
- 'medium', 2.5, TRUE, 241, 0,
+ 'medium', 2.5, TRUE, 373.1, 0,
  'photo_review', now() - interval '10 minutes', NULL, NULL, NULL, NULL),
 
 -- 1003: confirmed 5 minutes ago -> INSIDE the 15-minute window
 (1003, 1, '01100000003', 'Nasr City, Cairo', 'Zamalek, Cairo',
- 'small', 2.0, FALSE, 160, 0,
+ 'small', 2.0, FALSE, 236.5, 0,
  'confirmed', now() - interval '8 minutes', now() - interval '5 minutes', NULL, NULL,
  now() + interval '40 minutes'),
 
 -- 1004: confirmed 40 minutes ago, car not here yet -> OUTSIDE the window
 (1004, 2, '01100000004', 'Dokki, Giza', 'New Cairo, Cairo',
- 'large', 2.8, FALSE, 379, 0,
+ 'large', 2.8, FALSE, 372.0, 0,
  'confirmed', now() - interval '45 minutes', now() - interval '40 minutes', NULL, NULL,
  now() + interval '50 minutes'),
 
 -- 1005: car is driving to the sender to collect the package
-(1005, 2, '01100000005', 'Dokki, Giza', 'Mohandessin, Giza',
- 'medium', 2.2, FALSE, 97, 0,
+(1005, 2, '01100000005', 'Dokki, Giza', 'Zamalek, Cairo',
+ 'medium', 2.2, FALSE, 265.8, 0,
  'heading_to_pickup', now() - interval '30 minutes', now() - interval '28 minutes',
  31.2001, 29.9187, now() + interval '45 minutes'),
 
 -- 1006: package is IN the car -> cancel is not allowed
-(1006, 1, '01100000006', 'Nasr City, Cairo', 'Sheikh Zayed City, Giza',
- 'medium', 2.9, TRUE, 406, 0,
+(1006, 1, '01100000006', 'Nasr City, Cairo', 'New Cairo, Cairo',
+ 'medium', 2.9, TRUE, 232.6, 0,
  'picked_up', now() - interval '60 minutes', now() - interval '57 minutes',
  31.2156, 29.9553, now() + interval '30 minutes'),
 
 -- 1007: car is on the road to the receiver
-(1007, 3, '01100000007', 'Nasr City, Cairo', '6th of October City, Giza',
- 'large', 2.7, FALSE, 470, 0,
+(1007, 3, '01100000007', 'Nasr City, Cairo', 'Maadi, Cairo',
+ 'large', 2.7, FALSE, 388.1, 0,
  'in_transit', now() - interval '90 minutes', now() - interval '87 minutes',
  31.1000, 29.7500, now() + interval '25 minutes'),
 
 -- 1008: car reached the destination, waiting for the receiver's OTP
-(1008, 3, '01100000008', 'Heliopolis, Cairo', 'Garden City, Cairo',
- 'small', 1.0, FALSE, 190, 0,
+(1008, 3, '01100000008', 'Heliopolis, Cairo', 'Maadi, Cairo',
+ 'small', 1.0, FALSE, 311.0, 0,
  'arrived', now() - interval '120 minutes', now() - interval '117 minutes',
  31.2333, 29.9667, now()),
 
 -- 1009: delivered yesterday
 (1009, 2, '01100000009', 'Dokki, Giza', 'Nasr City, Cairo',
- 'medium', 3.0, FALSE, 227, 0,
+ 'medium', 3.0, FALSE, 397.6, 0,
  'delivered', now() - interval '1 day', now() - interval '1 day' + interval '3 minutes',
  31.2156, 29.9553, NULL),
 
 -- 1010: cancelled AFTER the first 15 minutes -> the 50 EGP fee was charged
 (1010, 1, '01100000010', 'Nasr City, Cairo', 'Zamalek, Cairo',
- 'small', 2.5, FALSE, 160, 50,
+ 'small', 2.5, FALSE, 236.5, 50,
  'cancelled', now() - interval '3 hours', now() - interval '178 minutes', NULL, NULL, NULL),
 
 -- 1011: rejected because the photo showed a person
 (1011, 3, '01100000011', 'Nasr City, Cairo', 'Maadi, Cairo',
- 'medium', 2.0, FALSE, 241, 0,
+ 'medium', 2.0, FALSE, 373.1, 0,
  'rejected', now() - interval '2 hours', NULL, NULL, NULL, NULL),
 
 -- 1012: the receiver did not take it, package is going back to the sender
 (1012, 2, '01100000012', 'Dokki, Giza', 'New Cairo, Cairo',
- 'medium', 1.8, FALSE, 364, 0,
+ 'medium', 1.8, FALSE, 357.0, 0,
  'returning', now() - interval '5 hours', now() - interval '297 minutes',
  31.1800, 29.8800, now() + interval '35 minutes'),
 
 -- 1013: back with the sender
-(1013, 1, '01100000013', 'Nasr City, Cairo', 'Abbasia, Cairo',
- 'small', 1.2, FALSE, 90, 0,
+(1013, 1, '01100000013', 'Nasr City, Cairo', 'Heliopolis, Cairo',
+ 'small', 1.2, FALSE, 213.4, 0,
  'returned', now() - interval '2 days', now() - interval '2 days' + interval '4 minutes',
  31.2156, 29.9553, NULL);
 

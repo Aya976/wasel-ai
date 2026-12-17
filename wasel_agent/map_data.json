@@ -1,0 +1,51 @@
+{
+  "_about": "The Wasel road map, traced from map1.dwg (from the preview image AutoCAD stores inside the file). To use a new map, replace points, roads and places. Nothing else in the project needs to change.",
+  "_km_per_unit": "How many km one map unit counts as. ASSUMED: the drawing's real scale is unknown. Change this one number to rescale every distance.",
+  "km_per_unit": 0.1,
+
+  "places": {
+    "N1": {"address": "Heliopolis, Cairo", "aliases": ["node 1", "heliopolis", "مصر الجديدة", "هليوبوليس"]},
+    "N2": {"address": "Nasr City, Cairo",  "aliases": ["node 2", "nasr city", "مدينة نصر"]},
+    "N3": {"address": "New Cairo, Cairo",  "aliases": ["node 3", "new cairo", "القاهرة الجديدة", "التجمع"]},
+    "N4": {"address": "Zamalek, Cairo",    "aliases": ["node 4", "zamalek", "الزمالك"]},
+    "N5": {"address": "Maadi, Cairo",      "aliases": ["node 5", "maadi", "المعادي"]},
+    "N6": {"address": "Dokki, Giza",       "aliases": ["node 6", "dokki", "الدقي"]}
+  },
+
+  "points": {
+    "N1": [199, 78], "N2": [219, 98], "N3": [239, 78], "N4": [219, 156], "N5": [208, 283], "N6": [178, 157],
+    "GARAGE": [224, 323],
+    "T": [219, 63],
+    "A": [199, 110], "B": [239, 110], "C": [259, 110],
+    "D": [199, 156], "E": [239, 156],
+    "F": [199, 199], "H": [239, 199],
+    "I": [199, 242], "J": [239, 242], "K": [178, 242],
+    "L": [239, 283]
+  },
+
+  "roads": [
+    {"from": "N2", "to": "T"},
+    {"from": "T", "to": "C", "via": [[245, 63], [255, 67], [259, 77]]},
+    {"from": "T", "to": "A", "via": [[193, 63], [183, 67], [178, 77], [178, 96], [183, 106], [193, 110]]},
+    {"from": "A", "to": "N1"},
+    {"from": "A", "to": "B"},
+    {"from": "B", "to": "N3"},
+    {"from": "B", "to": "C"},
+    {"from": "C", "to": "E", "via": [[259, 142], [255, 151], [249, 156]]},
+    {"from": "D", "to": "N4"},
+    {"from": "N4", "to": "E"},
+    {"from": "A", "to": "D"},
+    {"from": "D", "to": "F"},
+    {"from": "F", "to": "I"},
+    {"from": "E", "to": "H"},
+    {"from": "H", "to": "J"},
+    {"from": "J", "to": "L"},
+    {"from": "F", "to": "H"},
+    {"from": "H", "to": "L", "via": [[249, 199], [255, 203], [259, 213], [259, 269], [255, 279], [249, 283]]},
+    {"from": "L", "to": "N5"},
+    {"from": "I", "to": "J"},
+    {"from": "K", "to": "I"},
+    {"from": "N6", "to": "K"},
+    {"from": "K", "to": "GARAGE", "via": [[178, 310], [183, 319], [193, 323]]}
+  ]
+}
