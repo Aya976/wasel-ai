@@ -23,7 +23,7 @@ THE 4 SAFETY RULES THIS FILE FOLLOWS (they come from chatbot_rules.md):
      (Later, the agent will pass it in secretly. The AI will not even see it.)
   3. "Not found" and "belongs to someone else" give the SAME answer, so nobody
      can find out that an order ID exists by guessing numbers.
-  4. We never hand out personal info (like the receiver's phone number).
+  4. We never hand out personal info (like the receiver's email address).
 """
 import sys
 from datetime import datetime
@@ -119,7 +119,7 @@ def get_order(order_id, user_id: int) -> dict:
     )
 
     # Build the answer by hand, field by field. We pick only what is safe and
-    # useful (rule 4). Notice: receiver_phone is NOT in the SELECT above, so
+    # useful (rule 4). Notice: receiver_email is NOT in the SELECT above, so
     # it can never leak.
     return {
         "found": True,

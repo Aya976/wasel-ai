@@ -76,7 +76,7 @@
     $('#btnLang').onclick = () => { const s = W.state(); s.lang = W.lang() === 'ar' ? 'en' : 'ar'; W.save(); W.applyLang(); route(); };
     $('#btnTheme').onclick = () => { const s = W.state(); s.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; W.save(); W.applyTheme(); renderNav(active); };
     const out = $('#btnOut');
-    if (out) out.onclick = () => { W.state().userId = null; W.me = null; W.save(); W.toast(t('loggedout')); if (location.hash === '#/' || !location.hash) route(); else go('#/'); };
+    if (out) out.onclick = async () => { try { await W.api('/logout', { method: 'POST' }); } catch (e) { /* the server clears the cookie; ignore */ } W.me = null; W.toast(t('loggedout')); if (location.hash === '#/' || !location.hash) route(); else go('#/'); };
     $('#footer').innerHTML = `<span>© Wasel · واصل</span><span>${t('footer_support')}: wasel.support.38@gmail.com</span><span>${t('footer_note')}</span>`;
     if (W.chatRefresh) W.chatRefresh();
   }
@@ -125,26 +125,34 @@
   }
 
   /* ---------------------------------------------------------------- auth */
-  // DEMO login: pick one of the users stored in the database. The real login replaces this (see api.py).
-  async function loginAs(id) {
-    W.state().userId = Number(id); W.save();
-    try { W.me = await W.api('/me'); } catch (e) { W.state().userId = null; W.me = null; W.save(); throw e; }
-    return W.me;
-  }
+  // The server checks the password and sets an HttpOnly cookie. The page never sees the cookie and never keeps the password.
   async function pageLogin() {
     const my = cur;
-    app(`<div class="card auth"><h2>${t('login_title')}</h2><p class="muted">${t('login_sub')}</p><p class="muted">${t('loading')}</p></div>`);
-    let users;
-    try { users = await W.api('/users'); } catch (e) { if (my !== cur) return; return app(`<div class="card empty">${esc(e.msg)}</div>`); }
+    let cfg = { demo: false, demo_accounts: [] };
+    try { cfg = await W.api('/config'); } catch (e) { /* the form still works */ }
     if (my !== cur) return;
-    app(`<div class="card auth">
+    app(`<form class="card auth" id="f" novalidate>
       <h2>${t('login_title')}</h2><p class="muted">${t('login_sub')}</p>
-      <div class="demo-accounts">${users.map((u) => `<button data-uid="${u.id}"><span><b>${esc(u.name)}</b><br><span class="small muted">${esc(u.phone)}</span></span><span class="chip">${u.role === 'admin' ? t('demo_admin') : t('demo_user')}</span></button>`).join('')}</div>
-      <div class="divider">${t('or_signup')}</div><a class="btn ghost" href="#/signup" style="width:100%">${t('signup')}</a></div>`);
-    $$('[data-uid]').forEach((b) => (b.onclick = async () => {
-      try { const u = await loginAs(b.dataset.uid); W.toast(t('welcome', { name: u.name })); go(u.role === 'admin' ? '#/admin' : '#/orders'); }
-      catch (e) { W.toast(e.msg, true); }
+      <div class="field"><label>${t('email')}</label><input class="input" name="email" type="email" autocomplete="username" dir="ltr"></div>
+      <div class="field"><label>${t('password')}</label><input class="input" name="password" type="password" autocomplete="current-password" dir="ltr"></div>
+      <div class="err" id="err"></div>
+      <button class="btn" style="width:100%">${t('login')}</button>
+      ${cfg.demo && cfg.demo_accounts.length ? `<div class="divider">${t('login_demo_title')}</div>
+      <div class="demo-accounts">${cfg.demo_accounts.map((u, i) => `<button type="button" data-i="${i}"><span><b>${esc(u.name)}</b><br><span class="small muted" dir="ltr">${esc(u.email)}</span></span><span class="chip">${u.role === 'admin' ? t('demo_admin') : t('demo_user')}</span></button>`).join('')}</div>` : ''}
+      <div class="divider">${t('or_signup')}</div><a class="btn ghost" href="#/signup" style="width:100%">${t('signup')}</a></form>`);
+    $$('[data-i]').forEach((b) => (b.onclick = () => {
+      const f = $('#f'); f.email.value = cfg.demo_accounts[b.dataset.i].email; f.password.value = cfg.demo_password; f.password.focus();
     }));
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target, btn = f.querySelector('button.btn');
+      if (!f.email.value.trim() || !f.password.value) return ($('#err').textContent = t('err_required'));
+      btn.disabled = true;
+      try {
+        W.me = await W.api('/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } });
+        W.toast(t('welcome', { name: W.me.name })); go(W.me.role === 'admin' ? '#/admin' : '#/orders');
+      } catch (err) { $('#err').textContent = err.msg; btn.disabled = false; f.password.value = ''; }
+    };
   }
   function pageSignup() {
     app(`<form class="card auth" id="f" novalidate>
@@ -152,25 +160,28 @@
       <div class="field"><label>${t('name')}</label><input class="input" name="name" autocomplete="name"></div>
       <div class="field"><label>${t('phone')}</label><input class="input" name="phone" inputmode="tel" autocomplete="tel" dir="ltr"></div>
       <div class="field"><label>${t('email')}</label><input class="input" name="email" type="email" autocomplete="email" dir="ltr"></div>
+      <div class="field"><label>${t('password')}</label><input class="input" name="password" type="password" autocomplete="new-password" dir="ltr"><small class="muted">${t('password_hint')}</small></div>
+      <div class="field"><label>${t('password_confirm')}</label><input class="input" name="password2" type="password" autocomplete="new-password" dir="ltr"></div>
       <div class="err" id="err"></div>
       <button class="btn" style="width:100%">${t('create_account')}</button>
       <div class="divider">·</div><a class="btn ghost" href="#/login" style="width:100%">${t('have_account')}</a></form>`);
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const f = Object.fromEntries(new FormData(e.target));
-      if (!f.name.trim() || !f.phone.trim() || !f.email.trim()) return ($('#err').textContent = t('err_required'));
+      const f = Object.fromEntries(new FormData(e.target)), btn = e.target.querySelector('button.btn');
+      if (!f.name.trim() || !f.phone.trim() || !f.email.trim() || !f.password) return ($('#err').textContent = t('err_required'));
       if (!/^\+?\d{8,15}$/.test(f.phone.replace(/[\s-]/g, ''))) return ($('#err').textContent = t('err_phone'));
+      if (f.password !== f.password2) return ($('#err').textContent = t('err_match'));
+      btn.disabled = true;
       try {
-        const made = await W.api('/users', { method: 'POST', body: { name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim() } });
-        const u = await loginAs(made.id);
-        W.toast(t('welcome', { name: u.name })); go('#/new');
-      } catch (err) { $('#err').textContent = err.msg; }
+        W.me = await W.api('/users', { method: 'POST', body: { name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), password: f.password } });
+        W.toast(t('welcome', { name: W.me.name })); go('#/new');
+      } catch (err) { $('#err').textContent = err.msg; btn.disabled = false; }
     };
   }
 
   /* ---------------------------------------------------------------- new request (wizard) */
   let draft = null;
-  const freshDraft = () => ({ step: 1, pickup: '', dest: '', size: 'small', weight: '1', fragile: false, phone: '', photo: { state: 'none', attempts: 0, url: '', kind: '', filename: '', hint: null, label: '' } });
+  const freshDraft = () => ({ step: 1, pickup: '', dest: '', size: 'small', weight: '1', fragile: false, email: '', photo: { state: 'none', attempts: 0, url: '', kind: '', filename: '', label: '' } });
   const SAMPLE_IMG = W.SAMPLE_IMG;
 
   function pageNew() {
@@ -234,30 +245,30 @@
           <p class="small muted" style="margin:8px 0 18px">${t('limits_note')}</p>
           <div class="field"><label>${t('weight')}</label><input class="input" id="weight" type="number" step="0.1" min="0.1" max="3" value="${esc(draft.weight)}" dir="ltr"></div>
           <div class="field"><label class="switch"><input type="checkbox" id="fragile" ${draft.fragile ? 'checked' : ''}><i></i><span>${t('fragile')}</span></label></div>
-          <div class="field"><label>${t('receiver_phone')}</label><input class="input" id="rphone" inputmode="tel" value="${esc(draft.phone)}" dir="ltr" placeholder="01XXXXXXXXX"></div>
+          <div class="field"><label>${t('receiver_email')}</label><input class="input" id="remail" type="email" autocomplete="off" value="${esc(draft.email)}" dir="ltr" placeholder="name@example.com"></div>
           <div class="err" id="err"></div>
           <div class="wiz-actions"><button class="btn ghost" id="back">${t('back')}</button><button class="btn" id="next">${t('next')}</button></div>`;
         $$('.size-card').forEach((c) => (c.onclick = () => { draft.size = c.dataset.size; $$('.size-card').forEach((x) => x.classList.toggle('on', x === c)); }));
         $('#back').onclick = () => { draft.step = 1; renderStep(); };
         $('#next').onclick = () => {
-          const w = Number($('#weight').value), ph = $('#rphone').value.trim();
+          const w = Number($('#weight').value), em = $('#remail').value.trim();
           if (!(w > 0 && w <= 3)) return ($('#err').textContent = t('err_weight'));
-          if (!/^\+?\d{8,15}$/.test(ph.replace(/[\s-]/g, ''))) return ($('#err').textContent = t('err_phone'));
-          Object.assign(draft, { weight: String(w), phone: ph, fragile: $('#fragile').checked, step: 3 }); renderStep();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return ($('#err').textContent = t('err_email'));
+          Object.assign(draft, { weight: String(w), email: em, fragile: $('#fragile').checked, step: 3 }); renderStep();
         };
       }
       if (draft.step === 3) renderPhoto(box);
       if (draft.step === 4) renderConfirm(box);
     }
 
-    /* photo step: the check runs on the server (check_photo in site_api.py, a stand-in for the YOLO model) */
+    /* photo step: the photo is checked on the server by YOLO (photo_check.py) */
     let checking = 0;
-    async function startCheck(url, filename, hint) {
-      draft.photo = { ...draft.photo, state: 'scanning', url, filename, hint };
+    async function startCheck(url, filename) {
+      draft.photo = { ...draft.photo, state: 'scanning', url, filename };
       renderStep();
       const tok = ++checking;
       let verdict;
-      try { [verdict] = await Promise.all([W.api('/photo-check', { method: 'POST', body: { image: url, filename, hint } }), sleep(1800)]); }
+      try { [verdict] = await Promise.all([W.api('/photo-check', { method: 'POST', body: { image: url, filename } }), sleep(1200)]); }
       catch (e) { if (tok !== checking) return; draft.photo = { ...draft.photo, state: 'none', url: '' }; renderStep(); return W.toast(e.msg, true); }
       if (tok !== checking || !$('#wiz') || draft.step !== 3) return;
       draft.photo.label = verdict.label;
@@ -293,13 +304,20 @@
       const drop = $('#drop');
       if (drop) {
         const file = $('#file');
-        const take = (f) => { if (!f) return; const rd = new FileReader(); rd.onload = async () => startCheck(await W.shrink(rd.result), f.name, null); rd.readAsDataURL(f); };
+        const take = (f) => { if (!f) return; const rd = new FileReader(); rd.onload = async () => startCheck(await W.shrink(rd.result), f.name); rd.readAsDataURL(f); };
         drop.onclick = () => file.click();
         file.onchange = () => take(file.files[0]);
         drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
         drop.ondragleave = () => drop.classList.remove('over');
         drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); };
-        $$('[data-k]').forEach((b) => (b.onclick = () => startCheck(SAMPLE_IMG, 'sample-' + b.dataset.k + '.svg', b.dataset.k)));
+        const SAMPLES = { ok: 'parcel-ok.jpg', unclear: 'parcel-blurry.jpg', bad: 'parcel-person.jpg' };
+        $$('[data-k]').forEach((b) => (b.onclick = async () => {      // the samples are real image files served with the site
+          try {
+            const blob = await (await fetch('samples/' + SAMPLES[b.dataset.k])).blob();
+            const url = await new Promise((ok) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.readAsDataURL(blob); });
+            startCheck(url, SAMPLES[b.dataset.k]);
+          } catch (e) { W.toast(t('api_down'), true); }
+        }));
       }
     }
 
@@ -313,7 +331,7 @@
       box.innerHTML = `<h3>${t('confirm_title')}</h3>
         <dl class="kv"><dt>${t('via')}</dt><dd>${esc(W.placeName(draft.pickup))} ${arrow} ${esc(W.placeName(draft.dest))}</dd>
           <dt>${t('distance')}</dt><dd>${q.distance_km} ${t('km')}</dd><dt>${t('size')}</dt><dd>${t(draft.size)} · ${draft.weight} ${t('kg')}</dd>
-          <dt>${t('fragile')}</dt><dd>${draft.fragile ? t('yes') : t('no')}</dd><dt>${t('receiver_phone')}</dt><dd dir="ltr">${esc(draft.phone)}</dd></dl>
+          <dt>${t('fragile')}</dt><dd>${draft.fragile ? t('yes') : t('no')}</dd><dt>${t('receiver_email')}</dt><dd dir="ltr">${esc(draft.email)}</dd></dl>
         <div class="price-lines">
           <div><span>${t('price_start')}</span><span>${q.start_fee} ${t('egp')}</span></div>
           <div><span>${t('price_distance')}</span><span>${q.distance_fee} ${t('egp')}</span></div>
@@ -326,13 +344,13 @@
       $('#pay').onclick = () => placeOrder();
     }
 
-    // The server checks everything again (weight, phone, places, photo) and writes the order to the database.
+    // The server checks everything again (weight, email, places, photo) and writes the order to the database.
     async function placeOrder() {
       const btn = $('#pay'); if (btn) btn.disabled = true;
       try {
         const o = await W.api('/orders', { method: 'POST', body: {
-          pickup: draft.pickup, destination: draft.dest, size: draft.size, weight_kg: Number(draft.weight), fragile: draft.fragile, receiver_phone: draft.phone,
-          photo: { image: draft.photo.url, filename: draft.photo.filename || '', hint: draft.photo.hint || null, attempts: Math.min(3, Math.max(1, draft.photo.attempts || 1)) } } });
+          pickup: draft.pickup, destination: draft.dest, size: draft.size, weight_kg: Number(draft.weight), fragile: draft.fragile, receiver_email: draft.email,
+          photo: { image: draft.photo.url, filename: draft.photo.filename || '', attempts: Math.min(3, Math.max(1, draft.photo.attempts || 1)) } } });
         draft = null;
         W.toast(t(o.status === 'photo_review' ? 'order_review' : 'order_created', { id: o.id })); go('#/orders/' + o.id);
       } catch (e) {
@@ -414,7 +432,7 @@
         ${ringHTML()}
         ${reviewHTML()}
         ${o.status === 'heading_to_pickup' && mine && o.pickupOtp ? `<div class="notice warn" style="margin:12px 0"><b>${t('pickup_otp')}</b><div class="otp-box">${o.pickupOtp.split('').map((d) => `<span>${d}</span>`).join('')}</div><span class="small">${t('pickup_otp_note')}</span></div>` : ''}
-        <dl class="kv"><dt>${t('price')}</dt><dd class="mono">${o.price} ${t('egp')}${o.fee ? ` (+${o.fee} ${t('egp')})` : ''}</dd><dt>${t('receiver')}</dt><dd dir="ltr">${esc(o.receiverPhone)}</dd><dt>${t('created')}</dt><dd>${fmt(o.createdAt)}</dd></dl>
+        <dl class="kv"><dt>${t('price')}</dt><dd class="mono">${o.price} ${t('egp')}${o.fee ? ` (+${o.fee} ${t('egp')})` : ''}</dd><dt>${t('receiver')}</dt><dd><span dir="ltr">${esc(o.receiverEmail)}</span>${mailNote(o)}</dd><dt>${t('created')}</dt><dd>${fmt(o.createdAt)}</dd></dl>
         <div class="row">
           ${o.status === 'created' && mine ? `<button class="btn" id="payNow">${t('pay_now')}</button>` : ''}
           ${mine ? `<button class="btn ghost small" id="chg" ${change.ok ? '' : 'disabled'} title="${change.ok ? '' : t(change.reason)}">${t('change_dest')}</button>
@@ -533,7 +551,11 @@
     onLeave(() => clearInterval(timer));
   }
 
-  /* ---------------------------------------------------------------- receiver tracking (no account: order number + receiver phone) */
+  // Under the receiver's email on the order page: has the OTP email gone out yet?
+  const mailNote = (o) => o.receiverNotified ? `<br><span class="small muted">${t('mail_sent')}</span>`
+    : ['confirmed', 'heading_to_pickup', 'picked_up', 'in_transit', 'arrived'].includes(o.status) ? `<br><span class="small muted">${t('mail_later')}</span>` : '';
+
+  /* ---------------------------------------------------------------- receiver tracking (no account: order number + receiver email) */
   const digits = (s) => String(s).replace(/\D/g, '');
   function otpPopup(o) {
     W.beep();
@@ -548,11 +570,11 @@
     const my = cur;
     app(`<div class="grid-2"><div><h1>${t('track_title')}</h1><p class="muted">${t('track_sub')}</p>
       <form class="card" id="tf" novalidate><div class="field"><label>${t('order_id')}</label><input class="input" id="tid" inputmode="numeric" dir="ltr" value="${esc(q.get('id') || '')}"></div>
-      <div class="field"><label>${t('phone')}</label><input class="input" id="tph" inputmode="tel" dir="ltr" value="${esc(q.get('phone') || '')}" placeholder="01XXXXXXXXX"></div>
+      <div class="field"><label>${t('email')}</label><input class="input" id="tph" type="email" dir="ltr" value="${esc(q.get('email') || '')}" placeholder="name@example.com"></div>
       <button class="btn">${t('find')}</button><p class="small muted" style="margin:12px 0 0">${t('track_demo_hint')}</p></form><div id="result" style="margin-top:18px"></div></div>
       <div><div id="map"></div></div></div>`);
     const ctl = W.createMap($('#map'));
-    let current = null, shownOtp = null, asked = { id: '', phone: '' };
+    let current = null, shownOtp = null, asked = { id: '', email: '' };
     const toOrder = (a) => ({ id: a.id, status: a.status, pickup: a.pickup.id, dest: a.destination.id, deliveryOtp: a.delivery_otp,
       history: a.history.map((h) => ({ status: h.status, at: Date.parse(h.at) })) });
     const notFound = (e) => {
@@ -583,7 +605,7 @@
           if (n === 'clear') code = ''; else if (n === 'ok') {
             const sent = code; code = '';
             try {
-              await W.api('/track/verify', { method: 'POST', body: { id: String(o.id), phone: asked.phone, code: sent } });
+              await W.api('/track/verify', { method: 'POST', body: { id: String(o.id), email: asked.email, code: sent } });
               await lookup(true);
               W.modal(`<div class="otp-modal">${boxSVG(false)}<h2>${t('delivered_title')}</h2><p class="muted">${t('delivered_sub')}</p><button class="btn" id="ok">${t('ok')}</button></div>`).el.querySelector('#ok').onclick = function () { this.closest('.overlay').remove(); };
               setTimeout(() => { const bx = document.querySelector('.overlay .box-open'); if (bx) bx.classList.add('open'); }, 150);
@@ -595,22 +617,22 @@
       }
     }
     async function lookup(again) {
-      const id = again ? asked.id : $('#tid').value.trim(), ph = again ? asked.phone : $('#tph').value;
-      if (!/^\d+$/.test(id) || !digits(ph)) return notFound();
-      asked = { id, phone: ph };
+      const id = again ? asked.id : $('#tid').value.trim(), em = again ? asked.email : $('#tph').value.trim();
+      if (!/^\d+$/.test(id) || !em) return notFound();
+      asked = { id, email: em };
       try {
-        const a = await W.api(`/track?id=${encodeURIComponent(id)}&phone=${encodeURIComponent(ph)}`);
+        const a = await W.api(`/track?id=${encodeURIComponent(id)}&email=${encodeURIComponent(em)}`);
         if (my === cur) show(toOrder(a));
       } catch (e) { if (my === cur) notFound(e); }
     }
     $('#tf').onsubmit = (e) => { e.preventDefault(); shownOtp = null; lookup(false); };
-    if (q.get('id') && q.get('phone')) lookup(false);
+    if (q.get('id') && q.get('email')) lookup(false);
     let busy = false;
     const timer = setInterval(async () => {
       if (!current || busy) return;
       busy = true;
       try {
-        const a = await W.api(`/track?id=${encodeURIComponent(asked.id)}&phone=${encodeURIComponent(asked.phone)}`);
+        const a = await W.api(`/track?id=${encodeURIComponent(asked.id)}&email=${encodeURIComponent(asked.email)}`);
         if (my === cur && current && a.status !== current.status) show(toOrder(a));
       } catch (e) { /* try again */ }
       busy = false;
@@ -691,10 +713,7 @@
   let booted = false;
   async function boot() {
     W.load(); W.applyLang(); W.applyTheme();
-    if (W.state().userId) {
-      try { W.me = await W.api('/me'); }
-      catch (e) { W.me = null; if (e.reason === 'unknown_user') { W.state().userId = null; W.save(); } }
-    }
+    try { W.me = await W.api('/me'); } catch (e) { W.me = null; }      // 401 = nobody is logged in
     booted = true;
   }
   async function route() {
@@ -717,6 +736,8 @@
   }
 
   // The chat bubble calls this after every answer, because the assistant may have cancelled or changed an order.
+  // The session ended (expired, or logged out in another tab): go back to the login page.
+  W.onLoggedOut = () => { W.toast(t('session_over'), true); go('#/login'); };
   W.afterChat = () => { if (/^#\/(orders|admin)/.test(location.hash)) route(); };
   window.addEventListener('hashchange', route);
   route();

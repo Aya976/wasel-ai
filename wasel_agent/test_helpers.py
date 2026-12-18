@@ -79,10 +79,11 @@ def reset_window_orders() -> None:
                        cancellation_fee_egp = 0,
                        destination_address = %s,
                        price_egp = %s,
+                       receiver_notified_at = CASE WHEN %s >= 15 THEN now() ELSE NULL END,
                        updated_at = now()
                  WHERE order_id = %s
                 """,
-                (created, confirmed, arrival, destination, price, order_id),
+                (created, confirmed, arrival, destination, price, confirmed, order_id),
             )
             # The status triggers may have added history rows during a test.
             # Delete them and write the original two lines again.

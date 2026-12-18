@@ -88,21 +88,48 @@ Every computer has its own database, so orders made on one computer do not appea
    `cd wasel_db` then `docker compose up -d`
 3. Start the server and leave the window open:
    `cd wasel_agent` then `python -m uvicorn api:app --reload`
-4. Open http://127.0.0.1:8000/ in the browser. On the login page pick a demo account
-   (Sara, Omar, Mona, or the admin who reviews photos). The chat bubble is in the bottom corner.
+4. Open http://127.0.0.1:8000/ in the browser. Log in with email and password. For the demo, the login page lists
+   four ready accounts (Sara, Omar, Mona, and the admin who reviews photos): click one and press Log in
+   (they all use the demo password `Wasel@2026`). Or sign up with your own email and a password of your own.
+   The chat bubble is in the bottom corner.
 5. To stop: press Ctrl+C in the server window.
 
 Notes:
 - The first chat answer can take a minute or two, because the model loads into memory. Later answers are faster.
 - The server window prints a line for every request. This is normal. It never "finishes".
-- http://127.0.0.1:8000/docs lists every API call. The header `X-User-Id: 1` stands in for the login.
+- http://127.0.0.1:8000/docs lists every API call (log in on the website first, the same browser cookie is used).
 - To chat in the terminal instead: `cd wasel_agent` then `python agent.py` (user 1 = Sara, `python agent.py 2` = Omar, `python agent.py 3` = Mona).
 - To start again with clean sample data: in `wasel_db`, run `docker compose down -v` then `docker compose up -d`.
 
 The website API (`wasel_agent/site_api.py`) uses the same rules as the chatbot: prices from `pricing_tools.py`,
-distances from `map_tools.py`, cancel and change from `order_actions.py`. The photo check is still a
-simulation (`check_photo`, where the YOLO model goes), and the "Next step" demo button moves an order forward
-without a real car (switch it off with the environment variable `WASEL_DEMO=0`).
+distances from `map_tools.py`, cancel and change from `order_actions.py`. The "Next step" demo button moves
+an order forward without a real car (switch it off with the environment variable `WASEL_DEMO=0`, which also hides
+the demo accounts on the login page).
+
+**Login** (`auth.py`): passwords are stored only as salted scrypt hashes. A login gives the browser a random
+session token in an HttpOnly cookie (the database keeps only its hash). Five wrong passwords lock that email for
+5 minutes. Before putting the site online, serve it over HTTPS and set `WASEL_COOKIE_SECURE=1`.
+
+**Chat history** (`agent.py`): a logged-in user has one saved conversation in PostgreSQL (LangGraph creates its own
+`checkpoints` tables the first time). It survives a server restart and a page reload, and the "New chat" button in the
+chat panel deletes it. Guests and the terminal chat (`python agent.py`) keep their conversation in memory only. A
+cancel or change that is waiting for "yes" is forgotten after 10 minutes, so an old question is never answered later.
+
+**Receiver email** (`mailer.py`): the receiver is identified by an email address, entered by the sender. When the
+free 15-minute window after confirmation is over and the order is still going ahead (not cancelled or rejected),
+the server sends ONE email to the receiver with the delivery code (OTP). The text is fixed, only the order number and
+the code change, in English and Arabic. A background job checks every 30 seconds. The receiver then opens the tracking
+page with the order number and that email, and types the code on the car's keypad. Without any settings the email is
+written to a text file in `wasel_agent/outbox/` instead of being sent (nothing leaves your computer). To really send it,
+add these lines to `wasel_db/.env` (never on GitHub): `WASEL_SMTP_HOST=smtp.gmail.com`, `WASEL_SMTP_USER=your address`,
+`WASEL_SMTP_PASSWORD=a Gmail app password`, and optionally `WASEL_SMTP_PORT` and `WASEL_MAIL_FROM`.
+
+**Photo check** (`photo_check.py`): the YOLO model `yolov8n` (file `wasel_agent/models/yolov8n.pt`) looks at the
+photo on the server. A person or animal, a knife, fresh food or a very large object (chair, bicycle, ...) found
+with 70% or more rejects the photo; 40% to 70%, or a blurry or dark photo, makes it unclear (retake, and after the
+third time the admin looks). The two numbers are constants at the top of `photo_check.py` to tune. YOLO knows only
+the 80 everyday object types of the COCO data set, so it cannot see cash, drugs or perfume: the sealed-package
+weight check and the receiver's check cover those. To try a photo by itself: `python photo_check.py photo.jpg`.
 
 Orders 1003 and 1004 are for trying cancel and edit, and order 1002 is waiting for the admin's photo review.
 Run `python test_helpers.py` (in `wasel_agent`) to put them back (1003 = inside the 15-minute window,
@@ -117,7 +144,9 @@ From `wasel_agent`:
 | `python test_pricing_tools.py` | prices | nothing |
 | `python test_orders_tools.py` | reading orders | Docker |
 | `python test_order_actions.py` | cancel, change destination, map | Docker |
-| `python test_site_api.py` | the website API: orders, photo review, tracking, codes | Docker |
+| `python test_site_api.py` | the website API: login, orders, photo review, tracking, codes, receiver emails | Docker |
+| `python test_chat_history.py` | the saved conversation (no Ollama needed) | Docker |
+| `python test_photo_check.py` | the photo rules and the real YOLO model | none |
 | `python test_knowledge_tools.py` | RAG search tool | Ollama |
 | `python eval_agent.py` | 24 full conversations, end to end | Docker + Ollama |
 
@@ -130,9 +159,7 @@ The six places are: New Cairo, Zamalek, Maadi, Mokattam, 6th of October, Nasr Ci
 
 ## Not built yet
 
-- Real login (the API trusts the `X-User-Id` header for now, so anyone could claim to be any user)
-- The real photo check (YOLO). `check_photo` in `site_api.py` is a simulation.
-- Real payments (the website uses a demo payment) and notifications (SMS or email)
-- Chat history is kept in memory only (it is lost when the server restarts)
-- The bot has no receiver mode (receivers use the website's tracking page with order ID + phone)
+- Password reset (needs email sending)
+- Real payments (the website uses a demo payment on purpose). The only notification is the receiver's OTP email, no SMS and no emails to the sender
+- The bot has no receiver mode (receivers use the website's tracking page with order ID + email)
 - Car integration: the Raspberry Pi, sending the car along the route, and obstacle avoidance

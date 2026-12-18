@@ -30,7 +30,7 @@
         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>
       </button>
       <section class="chat-panel ${open ? '' : 'hidden'}" role="dialog" aria-label="${t('chat_title')}">
-        <header><div><b>${t('chat_title')}</b><small>${t('chat_sub')}</small></div><button class="icon-btn" id="chatClose" aria-label="${t('chat_close')}">✕</button></header>
+        <header><div><b>${t('chat_title')}</b><small>${t('chat_sub')}</small></div>${W.user() && log.some((m) => m.who === 'me') ? `<button class="btn ghost small" id="chatNew" ${busy ? 'disabled' : ''}>${t('chat_new')}</button>` : ''}<button class="icon-btn" id="chatClose" aria-label="${t('chat_close')}">✕</button></header>
         <div class="chat-log" id="chatLog">${bubbles}</div>
         ${log.some((m) => m.who === 'me') ? '' : `<div class="chat-chips">${['chat_q1', 'chat_q2', 'chat_q3'].map((k) => `<button data-q="${k}">${t(k)}</button>`).join('')}</div>`}
         <form id="chatForm" autocomplete="off"><input id="chatInput" class="input" maxlength="2000" placeholder="${t('chat_placeholder')}" ${busy ? 'disabled' : ''}><button class="btn small" ${busy ? 'disabled' : ''}>${t('chat_send')}</button></form>
@@ -38,6 +38,10 @@
     const lg = $('#chatLog'); if (lg) lg.scrollTop = lg.scrollHeight;
     $('#chatFab').onclick = () => { open = true; render(); const i = $('#chatInput'); if (i) i.focus(); };
     $('#chatClose').onclick = () => { open = false; render(); };
+    if ($('#chatNew')) $('#chatNew').onclick = async () => {      // start a new saved conversation
+      try { await fetch(W.API + '/chat/history', { method: 'DELETE', credentials: 'same-origin' }); } catch (e) { return; }
+      log = [{ who: 'bot', text: t('chat_welcome') }]; render();
+    };
     $('#chatForm').onsubmit = (e) => { e.preventDefault(); const i = $('#chatInput'); const v = i.value.trim(); if (v) send(v); };
     box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => send(t(b.dataset.q))));
   }
@@ -48,8 +52,7 @@
     const me = W.user();
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (me) headers['X-User-Id'] = String(me.id);
-      const res = await fetch(W.API + '/chat', { method: 'POST', headers, body: JSON.stringify({ message: text, session_id: sid() }) });
+      const res = await fetch(W.API + '/chat', { method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify({ message: text, session_id: sid() }) });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       log.push({ who: 'bot', text: data.reply });
@@ -60,13 +63,23 @@
     if (W.afterChat) W.afterChat();       // the assistant may have cancelled or changed an order
   }
 
+  async function loadHistory(id) {
+    try {
+      const res = await fetch(W.API + '/chat/history', { credentials: 'same-origin' });
+      if (!res.ok || owner !== id) return;
+      const saved = await res.json();
+      if (saved.length && !busy) { log = saved.map((m) => ({ who: m.role === 'user' ? 'me' : 'bot', text: m.text })); render(); }
+    } catch (e) { /* no history: the welcome message stays */ }
+  }
+
   // Called by the navigation after every page change (and when the language or the user changes).
   W.chatRefresh = () => {
     const me = W.user(), id = me ? me.id : 0;
-    if (owner !== id) {                    // another person logged in: a new conversation, so nobody sees someone else's
+    if (owner !== id) {                    // another person logged in: their own conversation, so nobody sees someone else's
       owner = id; log = []; sessionStorage.removeItem(SID_KEY);
       log.push({ who: 'bot', text: t('chat_welcome') });
       if (!me) log.push({ who: 'note', text: t('chat_guest') });
+      else loadHistory(id);                // a logged-in user's conversation is saved on the server
     }
     render();
     const i = $('#chatInput'); if (open && i && !busy) i.focus();

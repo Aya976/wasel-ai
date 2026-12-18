@@ -33,17 +33,18 @@
       f4_t: 'Photo check', f4_d: 'A photo of your item is checked before the car is sent. Sealed packages only.',
       how_title: 'How it works',
       h1_t: 'Choose the route', h1_d: 'Pick up and drop off on the map.',
-      h2_t: 'Describe the package', h2_d: 'Size, weight, fragile or not, and the receiver\'s phone.',
+      h2_t: 'Describe the package', h2_d: 'Size, weight, fragile or not, and the receiver\'s email.',
       h3_t: 'Photo and payment', h3_d: 'The photo is checked, then you see the price and confirm.',
       h4_t: 'Track and unlock', h4_d: 'Watch the car. The receiver opens the box with a one-time code.',
       footer_support: 'Support', footer_note: 'Prototype: the data on this site stays in your browser.',
       map_live: 'Live demo route', map_pick: 'Pick a place', garage: 'Garage',
       /* login */
-      login_title: 'Welcome back', login_sub: 'This is a prototype. Pick a demo account to continue.',
+      login_title: 'Welcome back', login_sub: 'Log in with your email and password.', password: 'Password', password_confirm: 'Repeat the password', password_hint: 'At least 8 characters, with a letter and a number.',
+      login_demo_title: 'Demo accounts (click one to fill the form)', err_match: 'The two passwords are not the same.',
       demo_user: 'Customer', demo_admin: 'Admin',
       or_signup: 'or create an account', signup_title: 'Create your account', name: 'Full name', phone: 'Phone', email: 'Email',
-      create_account: 'Create account', have_account: 'I already have an account', proto_note: 'Prototype: no password yet. Real login arrives with the backend.',
-      err_required: 'Please fill in all fields.', err_phone: 'Enter a valid phone number.',
+      create_account: 'Create account', have_account: 'I already have an account', proto_note: 'Your password is stored only as a salted hash.',
+      err_required: 'Please fill in all fields.', err_phone: 'Enter a valid phone number.', err_email: 'Enter a valid email address.', mail_sent: 'The delivery code was emailed to the receiver.', mail_later: 'The receiver gets the delivery code by email when the 15-minute edit window ends.',
       /* wizard */
       new_title: 'New delivery request',
       step_route: 'Route', step_package: 'Package', step_photo: 'Photo', step_confirm: 'Confirm',
@@ -52,13 +53,13 @@
       route_ready: 'Shortest route found', distance: 'Distance', price_from: 'Price (small)', via: 'Route',
       same_place: 'Pickup and destination must be different places.',
       estimate_note: 'Delivery is the same day, within a few hours. Arrival times are estimates that depend on traffic.',
-      size: 'Size', weight: 'Weight (kg)', fragile: 'Fragile item', receiver_phone: 'Receiver phone',
+      size: 'Size', weight: 'Weight (kg)', fragile: 'Fragile item', receiver_email: 'Receiver email',
       small: 'Small', medium: 'Medium', large: 'Large', upto: 'up to', extra: 'extra',
       limits_note: 'Maximum 30 × 30 × 30 cm and 3 kg, including packaging.',
       err_weight: 'Weight must be more than 0 and at most 3 kg.', err_route: 'Choose a pickup and a destination first.',
       photo_title: 'Photo of your item', photo_hint: 'Take the photo before sealing the package. Drop a file here or click to choose.',
-      photo_sim: 'Simulated check. The real YOLO model plugs in here.', try_sample: 'No photo handy? Try a sample:',
-      sample_ok: 'Approved', sample_unclear: 'Unclear', sample_bad: 'Rejected',
+      photo_sim: 'The photo is checked on the server by a YOLO object-detection model.', try_sample: 'No photo handy? Try a sample:',
+      sample_ok: 'A parcel', sample_unclear: 'A blurry parcel', sample_bad: 'People',
       scanning: 'Checking your photo…',
       photo_ok: 'Photo approved. Nothing prohibited was detected.',
       photo_unclear: 'The photo is unclear. Please take it again.', photo_attempt: 'Attempt {n} of 3',
@@ -77,7 +78,7 @@
       free_window: 'Free edit or cancel window', window_over: 'The free window has ended. Cancelling now costs 50 EGP.',
       ring_note: 'Edit or cancel for free until the timer ends.',
       pickup_otp: 'Pickup code', pickup_otp_note: 'Type this code on the car keypad, then load the sealed package.',
-      track_link: 'Receiver tracking: order ID {id} and the receiver\'s phone.', copy_link: 'Copy link', copied: 'Link copied',
+      track_link: 'Receiver tracking: order ID {id} and the receiver\'s email.', copy_link: 'Copy link', copied: 'Link copied',
       timeline: 'Progress', eta_note: 'Estimated, based on current traffic. Not an exact time.',
       cancel_free: 'Are you sure you want to cancel order {id}? Cancelling is free.',
       cancel_fee: 'Are you sure you want to cancel order {id}? More than 15 minutes have passed, so a {fee} EGP fee will be charged.',
@@ -91,10 +92,10 @@
       demo_title: 'Demo controls', demo_next: 'Next step (simulate the car)', demo_hint: 'Moves the order to its next status so you can see the whole trip.',
       demo_none: 'No more steps.',
       /* tracking */
-      track_title: 'Track a package', track_sub: 'Enter the order ID and the receiver\'s phone number.', order_id: 'Order ID', find: 'Find order',
+      track_title: 'Track a package', track_sub: 'Enter the order ID and the receiver\'s email.', order_id: 'Order ID', find: 'Find order',
       not_found: 'I couldn\'t find an order with this ID. It may not have been created or confirmed. Please check the order ID and enter it again.',
-      track_demo_hint: 'Try order 1003 with phone 01100000003.',
-      api_down: 'The server is not reachable. Start the API and try again.', loading: 'Loading…',
+      track_demo_hint: 'Try order 1003 with email receiver3@example.com.',
+      api_down: 'The server is not reachable. Start the API and try again.', session_over: 'Your session ended. Please log in again.', loading: 'Loading…',
       to: 'To', car_here: 'The car has arrived',
       otp_title: 'Your delivery code', otp_sub: 'The car is at the destination. Type this code on the car keypad to open the box.',
       show_code: 'Show my code', keypad_title: 'Car keypad (demo)', keypad_sub: 'Type the code you received.', keypad_wrong: 'Wrong code. Try again.',
@@ -117,7 +118,7 @@
       rr_timeout: 'No admin answered within 10 minutes',
       chat_title: 'Wasel AI', chat_sub: 'Ask about prices, rules, or your orders.', chat_open: 'Open the assistant', chat_close: 'Close',
       chat_placeholder: 'Type your question…', chat_send: 'Send', chat_thinking: 'Thinking…',
-      chat_welcome: 'Hi! I can answer questions about Wasel, estimate a price, show your orders, and cancel an order or change its destination (I always ask you to confirm first).',
+      chat_new: 'New chat', chat_welcome: 'Hi! I can answer questions about Wasel, estimate a price, show your orders, and cancel an order or change its destination (I always ask you to confirm first).',
       chat_guest: 'You are not logged in. I can answer general questions, but I cannot see orders until you log in.',
       chat_error: 'The assistant is not available right now. Please try again in a moment.',
       chat_q1: 'How much is a trip of 10 km?', chat_q2: 'Where is my last order?', chat_q3: 'What can I send?',
@@ -137,16 +138,17 @@
       f4_t: 'فحص الصورة', f4_d: 'نفحص صورة الغرض قبل إرسال السيارة. الطرود المغلقة فقط.',
       how_title: 'كيف يعمل',
       h1_t: 'اختر الطريق', h1_d: 'حدد مكان الاستلام والتسليم على الخريطة.',
-      h2_t: 'صف الطرد', h2_d: 'الحجم والوزن وهل هو قابل للكسر ورقم هاتف المستلم.',
+      h2_t: 'صف الطرد', h2_d: 'الحجم والوزن وهل هو قابل للكسر والبريد الإلكتروني للمستلم.',
       h3_t: 'الصورة والدفع', h3_d: 'نفحص الصورة ثم ترى السعر وتؤكد.',
       h4_t: 'تتبع وافتح', h4_d: 'تابع السيارة. المستلم يفتح الصندوق بكود لمرة واحدة.',
       footer_support: 'الدعم', footer_note: 'نموذج تجريبي: بيانات هذا الموقع تبقى في متصفحك.',
       map_live: 'طريق تجريبي مباشر', map_pick: 'اختر مكانًا', garage: 'الجراج',
-      login_title: 'أهلًا بعودتك', login_sub: 'هذا نموذج تجريبي. اختر حسابًا تجريبيًا للمتابعة.',
+      login_title: 'أهلًا بعودتك', login_sub: 'سجّل الدخول بالبريد الإلكتروني وكلمة المرور.', password: 'كلمة المرور', password_confirm: 'أعد كتابة كلمة المرور', password_hint: '٨ أحرف على الأقل، وتحتوي على حرف ورقم.',
+      login_demo_title: 'حسابات تجريبية (اضغط على حساب لتعبئة النموذج)', err_match: 'كلمتا المرور غير متطابقتين.',
       demo_user: 'عميل', demo_admin: 'مدير',
       or_signup: 'أو أنشئ حسابًا', signup_title: 'أنشئ حسابك', name: 'الاسم الكامل', phone: 'الهاتف', email: 'البريد الإلكتروني',
-      create_account: 'إنشاء الحساب', have_account: 'لدي حساب بالفعل', proto_note: 'نموذج تجريبي: بدون كلمة مرور الآن. تسجيل الدخول الحقيقي يأتي مع الباك إند.',
-      err_required: 'من فضلك املأ كل الحقول.', err_phone: 'أدخل رقم هاتف صحيحًا.',
+      create_account: 'إنشاء الحساب', have_account: 'لدي حساب بالفعل', proto_note: 'تُحفظ كلمة المرور على شكل تجزئة مملّحة فقط.',
+      err_required: 'من فضلك املأ كل الحقول.', err_phone: 'أدخل رقم هاتف صحيحًا.', err_email: 'أدخل بريدًا إلكترونيًا صحيحًا.', mail_sent: 'تم إرسال كود الاستلام إلى بريد المستلم.', mail_later: 'يصل كود الاستلام إلى المستلم بالبريد الإلكتروني عند انتهاء مهلة التعديل (١٥ دقيقة).',
       new_title: 'طلب توصيل جديد',
       step_route: 'الطريق', step_package: 'الطرد', step_photo: 'الصورة', step_confirm: 'التأكيد',
       pickup: 'الاستلام', destination: 'التسليم', choose: 'اختر…', swap: 'تبديل', reset: 'إعادة',
@@ -154,13 +156,13 @@
       route_ready: 'تم إيجاد أقصر طريق', distance: 'المسافة', price_from: 'السعر (صغير)', via: 'الطريق',
       same_place: 'يجب أن يختلف مكان الاستلام عن مكان التسليم.',
       estimate_note: 'التوصيل في نفس اليوم خلال ساعات قليلة. أوقات الوصول تقديرية وتعتمد على الزحام.',
-      size: 'الحجم', weight: 'الوزن (كجم)', fragile: 'قابل للكسر', receiver_phone: 'هاتف المستلم',
+      size: 'الحجم', weight: 'الوزن (كجم)', fragile: 'قابل للكسر', receiver_email: 'بريد المستلم الإلكتروني',
       small: 'صغير', medium: 'متوسط', large: 'كبير', upto: 'حتى', extra: 'إضافي',
       limits_note: 'الحد الأقصى ٣٠ × ٣٠ × ٣٠ سم و٣ كجم شاملة التغليف.',
       err_weight: 'يجب أن يكون الوزن أكبر من صفر وحتى ٣ كجم.', err_route: 'اختر مكان الاستلام والتسليم أولًا.',
       photo_title: 'صورة الغرض', photo_hint: 'التقط الصورة قبل تغليف الطرد. اسحب ملفًا هنا أو اضغط للاختيار.',
-      photo_sim: 'فحص تجريبي. هنا يتم ربط نموذج YOLO الحقيقي.', try_sample: 'ليس لديك صورة؟ جرّب نموذجًا:',
-      sample_ok: 'مقبولة', sample_unclear: 'غير واضحة', sample_bad: 'مرفوضة',
+      photo_sim: 'يتم فحص الصورة على الخادم بواسطة نموذج YOLO لاكتشاف الأجسام.', try_sample: 'ليس لديك صورة؟ جرّب نموذجًا:',
+      sample_ok: 'طرد', sample_unclear: 'طرد غير واضح', sample_bad: 'أشخاص',
       scanning: 'جاري فحص الصورة…',
       photo_ok: 'تم قبول الصورة. لم يتم اكتشاف أي شيء ممنوع.',
       photo_unclear: 'الصورة غير واضحة. من فضلك التقطها مرة أخرى.', photo_attempt: 'المحاولة {n} من 3',
@@ -178,7 +180,7 @@
       free_window: 'مهلة التعديل أو الإلغاء المجاني', window_over: 'انتهت المهلة المجانية. الإلغاء الآن يكلف ٥٠ جنيهًا.',
       ring_note: 'يمكنك التعديل أو الإلغاء مجانًا حتى ينتهي العداد.',
       pickup_otp: 'كود الاستلام', pickup_otp_note: 'اكتب هذا الكود على لوحة مفاتيح السيارة ثم ضع الطرد المغلق.',
-      track_link: 'تتبع المستلم: رقم الطلب {id} ورقم هاتف المستلم.', copy_link: 'نسخ الرابط', copied: 'تم نسخ الرابط',
+      track_link: 'تتبع المستلم: رقم الطلب {id} والبريد الإلكتروني للمستلم.', copy_link: 'نسخ الرابط', copied: 'تم نسخ الرابط',
       timeline: 'التقدم', eta_note: 'تقديري حسب الزحام الحالي. ليس وقتًا مؤكدًا.',
       cancel_free: 'هل أنت متأكد أنك تريد إلغاء الطلب {id}؟ الإلغاء مجاني.',
       cancel_fee: 'هل أنت متأكد أنك تريد إلغاء الطلب {id}؟ مر أكثر من ١٥ دقيقة، لذلك سيتم خصم رسوم إلغاء {fee} جنيه.',
@@ -191,10 +193,10 @@
       r_wrong: 'لم يعد من الممكن تغيير الوجهة.',
       demo_title: 'أدوات العرض', demo_next: 'الخطوة التالية (محاكاة السيارة)', demo_hint: 'ينقل الطلب إلى حالته التالية لتشاهد الرحلة كاملة.',
       demo_none: 'لا توجد خطوات أخرى.',
-      track_title: 'تتبع طردًا', track_sub: 'أدخل رقم الطلب ورقم هاتف المستلم.', order_id: 'رقم الطلب', find: 'ابحث عن الطلب',
+      track_title: 'تتبع طردًا', track_sub: 'أدخل رقم الطلب والبريد الإلكتروني للمستلم.', order_id: 'رقم الطلب', find: 'ابحث عن الطلب',
       not_found: 'لم أتمكن من العثور على طلب بهذا الرقم. ربما لم يتم إنشاؤه أو تأكيده. يُرجى التحقق من رقم الطلب وإدخاله مرة أخرى.',
-      track_demo_hint: 'جرّب الطلب 1003 مع الهاتف 01100000003.',
-      api_down: 'لا يمكن الوصول إلى الخادم. شغّل الـ API وحاول مرة أخرى.', loading: 'جاري التحميل…',
+      track_demo_hint: 'جرّب الطلب 1003 مع البريد receiver3@example.com.',
+      api_down: 'لا يمكن الوصول إلى الخادم. شغّل الـ API وحاول مرة أخرى.', session_over: 'انتهت الجلسة. من فضلك سجّل الدخول مرة أخرى.', loading: 'جاري التحميل…',
       to: 'إلى', car_here: 'وصلت السيارة',
       otp_title: 'كود التسليم الخاص بك', otp_sub: 'السيارة وصلت إلى الوجهة. اكتب هذا الكود على لوحة مفاتيح السيارة لفتح الصندوق.',
       show_code: 'أظهر الكود', keypad_title: 'لوحة مفاتيح السيارة (تجريبي)', keypad_sub: 'اكتب الكود الذي وصلك.', keypad_wrong: 'كود خاطئ. حاول مرة أخرى.',
@@ -215,7 +217,7 @@
       rr_timeout: 'لم يرد أي مسؤول خلال ١٠ دقائق',
       chat_title: 'مساعد واصل', chat_sub: 'اسأل عن الأسعار والقواعد وطلباتك.', chat_open: 'افتح المساعد', chat_close: 'إغلاق',
       chat_placeholder: 'اكتب سؤالك…', chat_send: 'إرسال', chat_thinking: 'جاري التفكير…',
-      chat_welcome: 'أهلًا! أستطيع الإجابة عن أسئلتك عن واصل، وتقدير السعر، وعرض طلباتك، وإلغاء طلب أو تغيير وجهته (أطلب منك التأكيد دائمًا أولًا).',
+      chat_new: 'محادثة جديدة', chat_welcome: 'أهلًا! أستطيع الإجابة عن أسئلتك عن واصل، وتقدير السعر، وعرض طلباتك، وإلغاء طلب أو تغيير وجهته (أطلب منك التأكيد دائمًا أولًا).',
       chat_guest: 'أنت لم تسجل الدخول. أستطيع الإجابة عن الأسئلة العامة لكن لا أرى الطلبات قبل تسجيل الدخول.',
       chat_error: 'المساعد غير متاح الآن. حاول مرة أخرى بعد قليل.',
       chat_q1: 'كم سعر رحلة مسافتها ١٠ كم؟', chat_q2: 'أين آخر طلب لي؟', chat_q3: 'ماذا يمكنني أن أرسل؟',
@@ -229,8 +231,8 @@
   W.KEY = KEY;
   const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#2a3723"/><rect x="150" y="90" width="180" height="140" rx="10" fill="#dcbc98"/><rect x="150" y="90" width="180" height="34" rx="10" fill="#c9a77f"/><rect x="225" y="90" width="30" height="140" fill="#b9bba8" opacity=".7"/><text x="240" y="285" font-size="18" text-anchor="middle" fill="#e8e5dd" font-family="sans-serif">sample photo</text></svg>';
   W.SAMPLE_IMG = 'data:image/svg+xml;base64,' + btoa(SAMPLE_SVG);
-  let S = { lang: null, theme: null, userId: null };
-  W.me = null;                       // the logged-in user, from GET /api/me
+  let S = { lang: null, theme: null };
+  W.me = null;                       // the logged-in user, from GET /api/me (the login itself is an HttpOnly cookie)
 
   W.load = () => { try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* first visit */ } return S; };
   W.save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* preferences are optional */ } };
@@ -238,14 +240,13 @@
   W.user = () => W.me;
 
   /* ---- talking to the server ---- */
-  W.API = window.WASEL_API || (location.port === '5173' ? 'http://127.0.0.1:8000' : '');
+  W.API = window.WASEL_API || '';      // the API serves this site, so the address is the same and the browser sends the login cookie by itself
   // Returns the JSON answer. On an error it throws an Error with .reason and .msg (text in the current language).
   W.api = async (path, opts = {}) => {
     const headers = { 'Content-Type': 'application/json' };
-    if (S.userId) headers['X-User-Id'] = String(S.userId);
     let res;
     try {
-      res = await fetch(W.API + '/api' + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+      res = await fetch(W.API + '/api' + path, { method: opts.method || 'GET', headers, credentials: 'same-origin', body: opts.body ? JSON.stringify(opts.body) : undefined });
     } catch (e) {
       const err = new Error('network'); err.reason = 'network'; err.msg = W.t('api_down'); throw err;
     }
@@ -254,7 +255,9 @@
     if (!res.ok) {
       const d = (data && data.detail) || {};
       const m = d.message ? (d.message[W.lang()] || d.message.en) : (typeof d === 'string' ? d : W.t('api_down'));
-      const err = new Error(d.reason || 'error'); err.reason = d.reason || 'error'; err.status = res.status; err.msg = m; throw err;
+      const err = new Error(d.reason || 'error'); err.reason = d.reason || 'error'; err.status = res.status; err.msg = m;
+      if (res.status === 401 && d.reason === 'not_logged_in' && W.me) { W.me = null; if (W.onLoggedOut) W.onLoggedOut(); }   // the session ended
+      throw err;
     }
     return data;
   };
@@ -263,7 +266,7 @@
   // The server order (snake_case, seconds) -> the shape the pages use (ms, camelCase).
   // The two countdowns are counted from the moment the answer arrived, so the browser clock does not matter.
   W.norm = (a) => ({
-    id: a.id, senderId: a.sender_id, senderName: a.sender_name, receiverPhone: a.receiver_phone,
+    id: a.id, senderId: a.sender_id, senderName: a.sender_name, receiverEmail: a.receiver_email, receiverNotified: a.receiver_notified,
     pickup: a.pickup.id, dest: a.destination.id, size: a.size, weight: a.weight_kg, fragile: a.fragile,
     price: a.price_egp, fee: a.fee_egp, discount: a.first_trip_discount, status: a.status, km: a.distance_km,
     createdAt: Date.parse(a.created_at), confirmedAt: a.confirmed_at ? Date.parse(a.confirmed_at) : null,

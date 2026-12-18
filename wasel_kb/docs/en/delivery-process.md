@@ -10,8 +10,8 @@ The car comes to the sender's address. The sender sees a pickup OTP on the track
 
 ## Delivery and receiver confirmation
 
-When the car arrives at the destination, the OTP is sent to the receiver's email. The receiver types the OTP on the car's keypad and the car opens. The car waits 20 minutes at the destination.
+When the free 15-minute edit and cancel window after confirmation is over and the order is still going ahead, Wasel sends one email to the receiver's email address. The email always has the same text, and only the OTP changes. When the car arrives at the destination, the receiver types the OTP on the car's keypad and the car opens. The car waits 20 minutes at the destination.
 
 ## Notifications
 
-All messages appear on the website, on the sender's and receiver's pages, as a pop-up with a short sound. The car also plays a sound when it arrives. There are no SMS or email notifications about the order. If a user is not on the page, the message stays visible in the order status the next time they open it.
+All messages appear on the website, on the sender's and receiver's pages, as a pop-up with a short sound. The car also plays a sound when it arrives. The only email Wasel sends is the one to the receiver with the OTP. There are no SMS notifications, and the sender gets no emails about the order. If a user is not on the page, the message stays visible in the order status the next time they open it.

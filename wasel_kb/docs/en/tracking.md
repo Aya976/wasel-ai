@@ -26,7 +26,7 @@ The sender, when logged in, sees their own orders using the order ID.
 
 ## How the receiver tracks an order
 
-The receiver opens the tracking page with the order ID and their phone number (the one the sender entered). The sender shares the tracking link with the receiver.
+The receiver opens the tracking page with the order ID and their email address (the one the sender entered). The sender shares the tracking link with the receiver.
 
 ## Order ID not found
 

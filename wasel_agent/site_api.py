@@ -12,11 +12,12 @@ HOW THE RULES STAY IN ONE PLACE
   - cancel/edit  -> order_actions (the same preview + execute code the chatbot uses)
   - ownership    -> in SQL (sender_id), like everywhere else
 
-!! LOGIN: the X-User-Id header is still a stand-in for the real login (see api.py).
+LOGIN: email + password, checked in auth.py. A successful login sets an HttpOnly cookie; every call below
+  finds the user from that cookie (current_user). There is no way to claim to be someone else.
 !! DEMO: /orders/{id}/advance moves an order to its next status so you can watch a whole trip
    without a real car. It is switched off when the environment variable WASEL_DEMO is 0.
-!! PHOTO CHECK: check_photo() is a SIMULATION of the YOLO model. Replace its body with the
-   real model later. The rest of the flow does not change.
+PHOTO CHECK: photo_check.py runs a real YOLO model (yolov8n) on the uploaded photo. The server decides,
+  not the browser: a photo is looked at again when the order is created, so it cannot be swapped after the check.
 !! OTP: codes are never stored. They are calculated from the order number and a secret
    (WASEL_OTP_SECRET), so the same code can be checked again later.
 """
@@ -32,12 +33,15 @@ from pathlib import Path
 from typing import Literal
 
 import psycopg
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "wasel_db"))
 from db import fetch_all, fetch_one, get_conn  # noqa: E402
 
+import auth  # noqa: E402
+import mailer  # noqa: E402
+import photo_check as yolo  # noqa: E402
 import order_actions as actions  # noqa: E402
 from map_tools import PLACES, find_place, get_route_distance_km  # noqa: E402
 from orders_tools import NOT_FOUND_MESSAGE, _parse_order_id  # noqa: E402
@@ -50,7 +54,7 @@ REJECT_REASONS = ("prohibited", "person", "oversized", "other")
 PHONE = re.compile(r"^\+?\d{8,15}$")
 NEXT_STATUS = {"confirmed": "heading_to_pickup", "heading_to_pickup": "picked_up",
                "picked_up": "in_transit", "in_transit": "arrived"}
-IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"}
+IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
 # wrong delivery codes per order: {order_id: [count, locked_until]}  (in memory, enough for the demo)
 _wrong_codes: dict[int, list] = {}
@@ -103,10 +107,11 @@ def _sweep() -> None:
 router = APIRouter(prefix="/api", dependencies=[Depends(_sweep)])
 
 
-def current_user(x_user_id: int = Header(gt=0)) -> dict:
-    row = fetch_one("SELECT user_id, name, phone, email, role FROM users WHERE user_id = %s", (x_user_id,))
+def current_user(wasel_session: str | None = Cookie(default=None)) -> dict:
+    """The logged-in user, found from the session cookie. 401 if there is none or it expired."""
+    row = auth.user_from_token(wasel_session)
     if row is None:
-        raise _fail(401, "unknown_user", "Unknown user.", "مستخدم غير معروف.")
+        raise _fail(401, "not_logged_in", "Please log in first.", "من فضلك سجّل الدخول أولًا.")
     return row
 
 
@@ -117,7 +122,7 @@ def current_admin(user: dict = Depends(current_user)) -> dict:
 
 
 ORDER_SQL = """
-    SELECT o.order_id, o.sender_id, o.receiver_phone, o.pickup_address, o.destination_address,
+    SELECT o.order_id, o.sender_id, o.receiver_email, o.receiver_notified_at, o.pickup_address, o.destination_address,
            o.size_category, o.weight_kg, o.is_fragile, o.price_egp, o.cancellation_fee_egp,
            o.first_trip_discount, o.status, o.created_at, o.confirmed_at, o.review_started_at,
            o.reject_reason, o.reject_note,
@@ -142,7 +147,7 @@ def order_json(row: dict, history: list | None = None, owner: bool = True) -> di
         "distance_km": get_route_distance_km(row["pickup_address"], row["destination_address"]),
         "size": row["size_category"], "weight_kg": float(row["weight_kg"]), "fragile": row["is_fragile"],
         "price_egp": float(row["price_egp"]), "fee_egp": float(row["cancellation_fee_egp"]),
-        "first_trip_discount": row["first_trip_discount"], "receiver_phone": row["receiver_phone"],
+        "first_trip_discount": row["first_trip_discount"], "receiver_email": row["receiver_email"], "receiver_notified": row["receiver_notified_at"] is not None,
         "created_at": row["created_at"].isoformat(),
         "confirmed_at": row["confirmed_at"].isoformat() if row["confirmed_at"] else None,
         "window_left_s": float(row["window_left"]), "review_left_s": float(row["review_left"]),
@@ -179,39 +184,91 @@ def _load_order(order_id, user: dict, conn=None, lock: bool = False) -> dict:
 
 # ------------------------------------------------------------------ users (stand-in for login)
 
+DEMO_PASSWORD = "Wasel@2026"          # the password of the four fake accounts in 02_seed.sql
+
+
 class NewUser(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     phone: str = Field(min_length=8, max_length=20)
     email: str = Field(min_length=3, max_length=120)
+    password: str = Field(min_length=1, max_length=auth.MAX_PASSWORD + 50)
+
+
+class Login(BaseModel):
+    email: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=auth.MAX_PASSWORD + 50)
+
+
+PASSWORD_TEXT = {
+    "password_short": ("The password must be at least 8 characters.", "يجب ألا تقل كلمة المرور عن ٨ أحرف."),
+    "password_long": ("The password is too long.", "كلمة المرور طويلة جدًا."),
+    "password_weak": ("The password needs at least one letter and one number.", "يجب أن تحتوي كلمة المرور على حرف ورقم على الأقل."),
+}
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _user_json(u: dict) -> dict:
+    return {"id": u["user_id"], "name": u["name"], "phone": u["phone"], "email": u["email"], "role": u["role"]}
+
+
+def _start_session(response: Response, user_id: int) -> None:
+    response.set_cookie(auth.COOKIE_NAME, auth.create_session(user_id), max_age=auth.SESSION_DAYS * 86400,
+                        httponly=True, samesite="lax", secure=auth.COOKIE_SECURE, path="/")
 
 
 @router.get("/config")
 def config() -> dict:
-    return {"demo": DEMO}
-
-
-@router.get("/users")
-def demo_users() -> list:
-    """The accounts shown on the demo login page. (Goes away with the real login.)"""
-    return [{"id": r["user_id"], "name": r["name"], "phone": r["phone"], "role": r["role"]}
-            for r in fetch_all("SELECT user_id, name, phone, role FROM users ORDER BY user_id")]
+    """What the login page may show. The demo accounts and their password are listed ONLY in demo mode."""
+    out = {"demo": DEMO, "demo_accounts": [], "demo_password": None}
+    if DEMO:
+        out["demo_password"] = DEMO_PASSWORD
+        out["demo_accounts"] = [{"name": r["name"], "email": r["email"], "role": r["role"]} for r in
+                                fetch_all("SELECT name, email, role FROM users WHERE email LIKE %s ORDER BY user_id", ("%@example.com",))]
+    return out
 
 
 @router.post("/users", status_code=201)
-def create_user(body: NewUser) -> dict:
-    if not PHONE.match(re.sub(r"[\s-]", "", body.phone)) or "@" not in body.email:
+def sign_up(body: NewUser, response: Response) -> dict:
+    email = body.email.strip().lower()
+    if not PHONE.match(re.sub(r"[\s-]", "", body.phone)) or not EMAIL.match(email):
         raise _fail(422, "invalid_user", "Enter a valid phone number and email.", "أدخل رقم هاتف وبريدًا صحيحين.")
+    problem = auth.password_problem(body.password)
+    if problem:
+        raise _fail(422, problem, *PASSWORD_TEXT[problem])
     try:
-        row = fetch_one("INSERT INTO users (name, phone, email) VALUES (%s, %s, %s) RETURNING user_id, name, phone, role",
-                        (body.name.strip(), body.phone.strip(), body.email.strip()))
+        row = fetch_one("""INSERT INTO users (name, phone, email, password_hash) VALUES (%s, %s, %s, %s)
+                           RETURNING user_id, name, phone, email, role""",
+                        (body.name.strip(), body.phone.strip(), email, auth.hash_password(body.password)))
     except psycopg.errors.UniqueViolation:
         raise _fail(409, "user_exists", "This phone or email already has an account.", "هذا الهاتف أو البريد مسجل بالفعل.")
-    return {"id": row["user_id"], "name": row["name"], "phone": row["phone"], "role": row["role"]}
+    _start_session(response, row["user_id"])
+    return _user_json(row)
+
+
+@router.post("/login")
+def login(body: Login, response: Response) -> dict:
+    email = body.email.strip().lower()
+    wait = auth.locked_for(email)
+    if wait:
+        raise _fail(429, "locked", f"Too many wrong passwords. Try again in {wait // 60 + 1} minutes.",
+                    f"محاولات كثيرة خاطئة. حاول مرة أخرى بعد {wait // 60 + 1} دقائق.")
+    user = auth.check_login(email, body.password)
+    if user is None:                        # the same answer for a wrong email and a wrong password
+        raise _fail(401, "bad_login", "Wrong email or password.", "البريد الإلكتروني أو كلمة المرور غير صحيحة.")
+    _start_session(response, user["user_id"])
+    return _user_json(user)
+
+
+@router.post("/logout")
+def logout(response: Response, wasel_session: str | None = Cookie(default=None)) -> dict:
+    auth.end_session(wasel_session)
+    response.delete_cookie(auth.COOKIE_NAME, path="/")
+    return {"ok": True}
 
 
 @router.get("/me")
 def me(user: dict = Depends(current_user)) -> dict:
-    return {"id": user["user_id"], "name": user["name"], "phone": user["phone"], "role": user["role"]}
+    return _user_json(user)
 
 
 # ------------------------------------------------------------------ price
@@ -241,12 +298,11 @@ def quote(pickup: str, destination: str, size: Literal["small", "medium", "large
     return _quote(user["user_id"], pickup, destination, size)
 
 
-# ------------------------------------------------------------------ photo check (SIMULATED)
+# ------------------------------------------------------------------ photo check (real YOLO, see photo_check.py)
 
 class PhotoIn(BaseModel):
     image: str = Field(max_length=1_000_000)      # a data URL: data:image/png;base64,....
     filename: str = Field(default="", max_length=200)
-    hint: str | None = Field(default=None, max_length=10)   # 'ok' | 'unclear' | 'bad' (the sample buttons)
     attempts: int = Field(default=1, ge=1, le=3)
 
 
@@ -263,29 +319,35 @@ def _decode_photo(data_url: str) -> tuple[bytes, str]:
     return raw, m.group(1).lower()
 
 
-def check_photo(filename: str, hint: str | None) -> dict:
-    """SIMULATION of the YOLO check. Replace this body with the real model.
+REASON_TEXT = {
+    "person": ("a person or an animal", "شخص أو حيوان"),
+    "prohibited": ("a prohibited item", "غرض ممنوع"),
+    "oversized": ("an oversized object", "جسم كبير الحجم"),
+}
 
-    approved = nothing prohibited found, unclear = blurry or a weak detection, rejected = a clear detection.
-    """
-    name = (filename or "").lower()
-    if hint in ("ok", "unclear", "bad"):
-        kind = hint
-    elif re.search(r"person|human|face|man|woman|kid|child", name):
-        kind = "bad"
-    elif re.search(r"blur|dark|unclear", name):
-        kind = "unclear"
-    else:
-        kind = "ok"
-    return {"ok": {"result": "approved", "label": "package 87%"},
-            "unclear": {"result": "unclear", "label": "unclear 55%"},
-            "bad": {"result": "rejected", "label": "person 91%"}}[kind]
+
+def check_photo(raw: bytes) -> dict:
+    """Run the real YOLO check on the photo bytes. Returns {result, reason, label}."""
+    try:
+        return yolo.analyze(raw)
+    except yolo.BadImage:
+        raise _fail(422, "bad_photo", "The photo could not be read. Please upload a PNG, JPEG, WebP or GIF image.",
+                    "تعذرت قراءة الصورة. من فضلك ارفع صورة بصيغة PNG أو JPEG أو WebP أو GIF.")
+    except Exception as error:        # the model file is missing or YOLO crashed: never approve a photo we could not check
+        print(f"photo check failed: {type(error).__name__}: {error}")
+        raise _fail(503, "photo_check_down", "The photo check is unavailable right now. Please try again.",
+                    "فحص الصورة غير متاح الآن. حاول مرة أخرى.")
+
+
+def _public_verdict(v: dict) -> dict:
+    """What the browser may see: the result, the reason and a short label (not the raw detections)."""
+    return {"result": v["result"], "reason": v["reason"], "label": v["label"]}
 
 
 @router.post("/photo-check")
 def photo_check(photo: PhotoIn, user: dict = Depends(current_user)) -> dict:
-    _decode_photo(photo.image)
-    return check_photo(photo.filename, photo.hint)
+    raw, _ = _decode_photo(photo.image)
+    return _public_verdict(check_photo(raw))
 
 
 # ------------------------------------------------------------------ orders
@@ -296,7 +358,7 @@ class NewOrder(BaseModel):
     size: Literal["small", "medium", "large"]
     weight_kg: float
     fragile: bool = False
-    receiver_phone: str = Field(max_length=20)
+    receiver_email: str = Field(max_length=120)
     photo: PhotoIn
 
 
@@ -320,24 +382,25 @@ def my_orders(all: bool = False, user: dict = Depends(current_user)) -> dict:
 def create_order(body: NewOrder, user: dict = Depends(current_user)) -> dict:
     if not (0 < body.weight_kg <= 3):
         raise _fail(422, "invalid_weight", "The weight must be more than 0 and at most 3 kg.", "يجب أن يكون الوزن أكبر من صفر وحتى ٣ كجم.")
-    if not PHONE.match(re.sub(r"[\s-]", "", body.receiver_phone)):
-        raise _fail(422, "invalid_phone", "Enter a valid phone number for the receiver.", "أدخل رقم هاتف صحيحًا للمستلم.")
+    receiver_email = body.receiver_email.strip().lower()
+    if not EMAIL.match(receiver_email):
+        raise _fail(422, "invalid_email", "Enter a valid email address for the receiver.", "أدخل بريدًا إلكترونيًا صحيحًا للمستلم.")
     q = _quote(user["user_id"], body.pickup, body.destination, body.size)
     raw, mime = _decode_photo(body.photo.image)
-    verdict = check_photo(body.photo.filename, body.photo.hint)
+    verdict = check_photo(raw)               # checked again here, so a photo cannot be swapped after the check
     if verdict["result"] == "rejected":
-        raise _fail(422, "photo_rejected", "Photo rejected: a person or a prohibited item was detected.",
-                    "تم رفض الصورة: تم اكتشاف شخص أو غرض ممنوع.")
+        en, ar = REASON_TEXT.get(verdict["reason"], ("a prohibited item", "غرض ممنوع"))
+        raise _fail(422, "photo_rejected", f"Photo rejected: {en} was detected.", f"تم رفض الصورة: تم اكتشاف {ar}.")
     review = verdict["result"] == "unclear"
     if review and body.photo.attempts < 3:
         raise _fail(422, "photo_unclear", "The photo is unclear. Please take it again.", "الصورة غير واضحة. من فضلك التقطها مرة أخرى.")
 
     with get_conn() as conn:              # one transaction
         oid = conn.execute(
-            """INSERT INTO orders (sender_id, receiver_phone, pickup_address, destination_address, size_category,
+            """INSERT INTO orders (sender_id, receiver_email, pickup_address, destination_address, size_category,
                                    weight_kg, is_fragile, price_egp, first_trip_discount, status)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'created') RETURNING order_id""",
-            (user["user_id"], body.receiver_phone.strip(), PLACES[q["pickup"]]["address"], PLACES[q["destination"]]["address"],
+            (user["user_id"], receiver_email, PLACES[q["pickup"]]["address"], PLACES[q["destination"]]["address"],
              body.size, body.weight_kg, body.fragile, q["total"], q["first_trip"]),
         ).fetchone()["order_id"]
         if review:
@@ -431,23 +494,60 @@ def advance(order_id: str, user: dict = Depends(current_user)) -> dict:
     return order_json(row, _history(row["order_id"]), owner=row["sender_id"] == user["user_id"])
 
 
+# ------------------------------------------------------------------ the receiver's email (see mailer.py)
+
+NOTIFY_WINDOW_S = 900           # the 15-minute free edit and cancel window; the email goes out when it is over
+_mail_failed: dict[int, float] = {}      # order id -> when the last send failed (we wait a minute before trying again)
+
+
+def send_due_receiver_emails() -> int:
+    """Email the delivery code to the receiver of every order whose 15-minute window is over. Returns how many were sent.
+
+    Safe to call as often as you like: an order is emailed once (receiver_notified_at), and two callers at the same
+    moment cannot both send it (FOR UPDATE SKIP LOCKED). A cancelled or rejected order is never emailed.
+    """
+    sent = 0
+    with get_conn() as conn:
+        rows = conn.execute(
+            """SELECT order_id, receiver_email FROM orders
+                WHERE receiver_notified_at IS NULL AND confirmed_at IS NOT NULL
+                  AND status NOT IN ('created', 'photo_review', 'cancelled', 'rejected', 'delivered', 'returned')
+                  AND clock_timestamp() >= confirmed_at + make_interval(secs => %s)
+                ORDER BY order_id FOR UPDATE SKIP LOCKED""", (NOTIFY_WINDOW_S,)).fetchall()
+        for r in rows:
+            oid = r["order_id"]
+            if time.time() - _mail_failed.get(oid, 0) < 60:
+                continue
+            try:
+                mailer.send_receiver_otp(r["receiver_email"], oid, otp(oid, "delivery"))
+            except Exception as error:         # the mail server is down or refuses: try again later, never lose the order
+                _mail_failed[oid] = time.time()
+                print(f"receiver email for order {oid} failed: {type(error).__name__}")
+                continue
+            conn.execute("UPDATE orders SET receiver_notified_at = now() WHERE order_id = %s", (oid,))
+            _mail_failed.pop(oid, None)
+            sent += 1
+    return sent
+
+
 # ------------------------------------------------------------------ receiver tracking (no account)
 
-def _tracked(order_id, phone: str, conn=None, lock: bool = False) -> dict:
-    """The order, only if the phone is the receiver's. Same answer for 'missing' and 'wrong phone'."""
+def _tracked(order_id, email: str, conn=None, lock: bool = False) -> dict:
+    """The order, only if the email is the receiver's. Same answer for 'missing' and 'wrong email'."""
     oid = _parse_order_id(order_id)
-    if oid is None or not digits(phone):
+    email = (email or "").strip().lower()
+    if oid is None or not email:
         raise _not_found()
     sql = ORDER_SQL + " WHERE o.order_id = %s" + (" FOR UPDATE OF o" if lock else "")
     row = conn.execute(sql, (oid,)).fetchone() if conn is not None else fetch_one(sql, (oid,))
-    if row is None or digits(row["receiver_phone"]) != digits(phone):
+    if row is None or not hmac.compare_digest(row["receiver_email"].lower().encode(), email.encode()):
         raise _not_found()
     return row
 
 
 @router.get("/track")
-def track(id: str, phone: str) -> dict:
-    row = _tracked(id, phone)
+def track(id: str, email: str) -> dict:
+    row = _tracked(id, email)
     out = {"id": row["order_id"], "status": row["status"], "pickup": _place(row["pickup_address"]),
            "destination": _place(row["destination_address"]),
            "history": [{"status": h["status"], "at": h["changed_at"].isoformat()} for h in _history(row["order_id"])]}
@@ -458,14 +558,14 @@ def track(id: str, phone: str) -> dict:
 
 class Code(BaseModel):
     id: str = Field(max_length=20)
-    phone: str = Field(max_length=20)
+    email: str = Field(max_length=120)
     code: str = Field(min_length=1, max_length=8)
 
 
 @router.post("/track/verify")
 def verify_code(body: Code) -> dict:
     with get_conn() as conn:
-        row = _tracked(body.id, body.phone, conn, lock=True)
+        row = _tracked(body.id, body.email, conn, lock=True)
         oid = row["order_id"]
         state = _wrong_codes.setdefault(oid, [0, 0.0])
         if state[1] > time.time():

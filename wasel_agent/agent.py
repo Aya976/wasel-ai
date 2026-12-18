@@ -30,6 +30,7 @@ import json
 import os
 import re
 import sys
+import time
 from functools import lru_cache
 from typing import Annotated, TypedDict
 
@@ -37,6 +38,7 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemM
 from langchain_core.runnables import RunnableConfig
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
@@ -48,6 +50,7 @@ from pricing_tools import calculate_price
 
 MODEL = os.getenv("WASEL_MODEL", "qwen3:4b-instruct")
 MAX_TOOL_ROUNDS = 4
+PENDING_TTL_S = 600        # a cancel or change that waits for a yes/no is forgotten after 10 minutes
 HISTORY_TURNS = 6  # how many past user messages the model gets to see
 
 SYSTEM_PROMPT = """You are Wasel AI, the assistant of Wasel, a self-driving package delivery service in Greater Cairo.
@@ -117,12 +120,14 @@ def yes_or_no(text: str) -> str | None:
 
 def _as_pending(preview: dict) -> dict:
     keys = ("action", "order_id", "fee_egp", "destination", "new_price_egp")
-    return {k: preview[k] for k in keys if k in preview}
+    return {**{k: preview[k] for k in keys if k in preview}, "at": time.time()}
 
 
 def confirm_node(state: State, config: RunnableConfig) -> dict:
     pending = state["pending"]
     text = state["messages"][-1].content
+    if time.time() - pending.get("at", 0) > PENDING_TTL_S:      # saved history lives long: an old question must not be answered by a "yes" days later
+        return {"pending": None}
     answer = yes_or_no(text)
     lang = language_of(text)
 
@@ -262,7 +267,7 @@ def _after_tools(state: State) -> str:
     return "too_many" if rounds >= MAX_TOOL_ROUNDS else "agent"
 
 
-def build_graph():
+def build_graph(checkpointer):
     g = StateGraph(State)
     g.add_node("confirm", confirm_node)
     g.add_node("agent", agent_node)
@@ -273,19 +278,64 @@ def build_graph():
     g.add_conditional_edges("agent", _after_agent, ["tools", END])
     g.add_conditional_edges("tools", _after_tools, ["agent", "too_many", END])
     g.add_edge("too_many", END)
-    return g.compile(checkpointer=MemorySaver())
+    return g.compile(checkpointer=checkpointer)
 
 
-GRAPH = build_graph()
+# TWO memories:
+#   GRAPH           remembers in memory only (lost when the program stops). Used by the terminal chat, the tests and guests.
+#   saved_graph()   remembers in PostgreSQL (the checkpoint tables), so a logged-in user's conversation survives a
+#                   server restart and a page reload. LangGraph creates those tables itself the first time.
+GRAPH = build_graph(MemorySaver())
 
 
-def chat(message: str, user_id: int, session_id: str = "default") -> str:
-    """Send one user message to the chatbot and get its reply."""
+@lru_cache(maxsize=1)
+def saved_graph():
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+    from db import DATABASE_URL
+    pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=4, open=True,
+                          kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})
+    saver = PostgresSaver(pool)
+    saver.setup()
+    return build_graph(saver)
+
+
+def _config(user_id: int, session_id: str) -> dict:
     # The user id is part of the thread id, so two users can never share a
     # conversation (or confirm each other's pending cancellation).
-    config = {"configurable": {"thread_id": f"{user_id}:{session_id}", "user_id": user_id}}
-    state = GRAPH.invoke({"messages": [HumanMessage(message)]}, config)
+    return {"configurable": {"thread_id": f"{user_id}:{session_id}", "user_id": user_id}}
+
+
+def chat(message: str, user_id: int, session_id: str = "default", remember: bool = False) -> str:
+    """Send one user message to the chatbot and get its reply.
+
+    remember=True keeps the conversation in the database (one continuous conversation per user, the session id is
+    then fixed to "main"). Only for a logged-in user.
+    """
+    graph = saved_graph() if remember and user_id > 0 else GRAPH
+    if remember and user_id > 0:
+        session_id = "main"
+    state = graph.invoke({"messages": [HumanMessage(message)]}, _config(user_id, session_id))
     return state["messages"][-1].content
+
+
+def history(user_id: int) -> list[dict]:
+    """The saved conversation of a user, oldest first: [{"role": "user" | "bot", "text": "..."}]. Tool calls are left out."""
+    if user_id <= 0:
+        return []
+    values = saved_graph().get_state(_config(user_id, "main")).values
+    out = []
+    for m in values.get("messages", []):
+        if isinstance(m, HumanMessage) and m.content:
+            out.append({"role": "user", "text": str(m.content)})
+        elif isinstance(m, AIMessage) and m.content and not m.tool_calls:
+            out.append({"role": "bot", "text": str(m.content)})
+    return out
+
+
+def clear_history(user_id: int) -> None:
+    if user_id > 0:
+        saved_graph().checkpointer.delete_thread(f"{user_id}:main")
 
 
 if __name__ == "__main__":

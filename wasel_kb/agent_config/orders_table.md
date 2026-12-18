@@ -7,7 +7,8 @@ database yet, so use a fake table with sample orders for testing.
 | --- | --- |
 | order_id | unique order ID |
 | sender_id | the sender's account |
-| receiver_phone | the receiver's phone number |
+| receiver_email | the receiver's email address |
+| receiver_notified_at | when the receiver's OTP email was sent (empty until then) |
 | pickup_address | where the package is collected |
 | destination_address | where it is delivered |
 | size_category | small, medium or large |

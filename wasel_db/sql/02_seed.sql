@@ -32,94 +32,95 @@ SET session_replication_role = replica;
 -- ---------------------------------------------------------------------------
 -- 3 fake senders (users 1, 2, 3). Phone numbers are not real.
 -- ---------------------------------------------------------------------------
-INSERT INTO users (user_id, name, phone, email, role) VALUES
-    (1, 'Sara Hassan', '01000000001', 'sara@example.com', 'user'),
-    (2, 'Omar Khaled', '01000000002', 'omar@example.com', 'user'),
-    (3, 'Mona Adel',   '01000000003', 'mona@example.com', 'user'),
-    (4, 'Wasel Admin', '01000000000', 'admin@example.com', 'admin');
+-- All four fake accounts have the demo password  Wasel@2026  (stored here only as a scrypt hash).
+INSERT INTO users (user_id, name, phone, email, role, password_hash) VALUES
+    (1, 'Sara Hassan', '01000000001', 'sara@example.com', 'user',  'scrypt$16384$8$1$Udt7gGZ3X9WGcKoWt+NrXA==$eLuExeNYSOft5+OEV71ag81/X56SaSs/Iw5Zp5Jimz2+332EaHYmg/jqPo1d0q0CbTksAB8bfEePvTdyxBO7aQ=='),
+    (2, 'Omar Khaled', '01000000002', 'omar@example.com', 'user',  'scrypt$16384$8$1$GIoF+mT2vGt0lkq19G3rVA==$PF1OpQ+t4vQYs/s/qO0GzzV5tb7CBmjoqOz05qnrJ2uvC7JbxggSP3i0FOA4V7Iod7+3XRHq0Cjb19lslKfjFA=='),
+    (3, 'Mona Adel',   '01000000003', 'mona@example.com', 'user',  'scrypt$16384$8$1$F7K8XG6hUxmpY/ATV+5fkw==$dVWNXx/CCWfJJslfDt2Pf8U5PW8TVFwG7E28S5vYh1Vt9jZv0g5hwqDWsdfkzinA/Lteg151hD/gjIvwIB2J7Q=='),
+    (4, 'Wasel Admin', '01000000000', 'admin@example.com', 'admin', 'scrypt$16384$8$1$C16sLsN+Cllci7iY/mOBsg==$cvNCbaQXK6jNlOWetZYEt9eOTMnocd4BA9zEEK8cZsWxSVCr9OCgSYz7t31WGl23bSdUn621rI0vrnKn4AHl0A==');
 
 
 -- ---------------------------------------------------------------------------
 -- 13 fake orders. Column order:
--- order_id, sender_id, receiver_phone, pickup, destination, size, weight,
+-- order_id, sender_id, receiver_email, pickup, destination, size, weight,
 -- fragile, price, cancellation_fee, status, created_at, confirmed_at,
 -- current_lat, current_lng, estimated_arrival
 -- ---------------------------------------------------------------------------
 INSERT INTO orders (
-    order_id, sender_id, receiver_phone, pickup_address, destination_address,
+    order_id, sender_id, receiver_email, pickup_address, destination_address,
     size_category, weight_kg, is_fragile, price_egp, cancellation_fee_egp,
     status, created_at, confirmed_at, current_lat, current_lng, estimated_arrival
 ) VALUES
 -- 1001: just created, not confirmed yet (confirmed_at is empty)
-(1001, 1, '01100000001', 'Nasr City, Cairo', 'Mokattam, Cairo',
+(1001, 1, 'receiver1@example.com', 'Nasr City, Cairo', 'Mokattam, Cairo',
  'small', 1.5, FALSE, 250.8, 0,
  'created', now() - interval '2 minutes', NULL, NULL, NULL, NULL),
 
 -- 1002: photo was unclear, waiting for a person to review it
-(1002, 1, '01100000002', 'Nasr City, Cairo', 'Maadi, Cairo',
+(1002, 1, 'receiver2@example.com', 'Nasr City, Cairo', 'Maadi, Cairo',
  'medium', 2.5, TRUE, 357.0, 0,
  'photo_review', now() - interval '10 minutes', NULL, NULL, NULL, NULL),
 
 -- 1003: confirmed 5 minutes ago -> INSIDE the 15-minute window
-(1003, 1, '01100000003', 'Nasr City, Cairo', 'Zamalek, Cairo',
+(1003, 1, 'receiver3@example.com', 'Nasr City, Cairo', 'Zamalek, Cairo',
  'small', 2.0, FALSE, 382.6, 0,
  'confirmed', now() - interval '8 minutes', now() - interval '5 minutes', NULL, NULL,
  now() + interval '40 minutes'),
 
 -- 1004: confirmed 40 minutes ago, car not here yet -> OUTSIDE the window
-(1004, 2, '01100000004', '6th of October, Giza', 'New Cairo, Cairo',
+(1004, 2, 'receiver4@example.com', '6th of October, Giza', 'New Cairo, Cairo',
  'large', 2.8, FALSE, 341.0, 0,
  'confirmed', now() - interval '45 minutes', now() - interval '40 minutes', NULL, NULL,
  now() + interval '50 minutes'),
 
 -- 1005: car is driving to the sender to collect the package
-(1005, 2, '01100000005', '6th of October, Giza', 'Zamalek, Cairo',
+(1005, 2, 'receiver5@example.com', '6th of October, Giza', 'Zamalek, Cairo',
  'medium', 2.2, FALSE, 373.1, 0,
  'heading_to_pickup', now() - interval '30 minutes', now() - interval '28 minutes',
  31.2001, 29.9187, now() + interval '45 minutes'),
 
 -- 1006: package is IN the car -> cancel is not allowed
-(1006, 1, '01100000006', 'Nasr City, Cairo', 'New Cairo, Cairo',
+(1006, 1, 'receiver6@example.com', 'Nasr City, Cairo', 'New Cairo, Cairo',
  'medium', 2.9, TRUE, 320.0, 0,
  'picked_up', now() - interval '60 minutes', now() - interval '57 minutes',
  31.2156, 29.9553, now() + interval '30 minutes'),
 
 -- 1007: car is on the road to the receiver
-(1007, 3, '01100000007', 'Nasr City, Cairo', 'Maadi, Cairo',
+(1007, 3, 'receiver7@example.com', 'Nasr City, Cairo', 'Maadi, Cairo',
  'large', 2.7, FALSE, 372.0, 0,
  'in_transit', now() - interval '90 minutes', now() - interval '87 minutes',
  31.1000, 29.7500, now() + interval '25 minutes'),
 
 -- 1008: car reached the destination, waiting for the receiver's OTP
-(1008, 3, '01100000008', 'Mokattam, Cairo', 'Maadi, Cairo',
+(1008, 3, 'receiver8@example.com', 'Mokattam, Cairo', 'Maadi, Cairo',
  'small', 1.0, FALSE, 178.0, 0,
  'arrived', now() - interval '120 minutes', now() - interval '117 minutes',
  31.2333, 29.9667, now()),
 
 -- 1009: delivered yesterday
-(1009, 2, '01100000009', '6th of October, Giza', 'Nasr City, Cairo',
+(1009, 2, 'receiver9@example.com', '6th of October, Giza', 'Nasr City, Cairo',
  'medium', 3.0, FALSE, 271.2, 0,
  'delivered', now() - interval '1 day', now() - interval '1 day' + interval '3 minutes',
  31.2156, 29.9553, NULL),
 
 -- 1010: cancelled AFTER the first 15 minutes -> the 50 EGP fee was charged
-(1010, 1, '01100000010', 'Nasr City, Cairo', 'Zamalek, Cairo',
+(1010, 1, 'receiver10@example.com', 'Nasr City, Cairo', 'Zamalek, Cairo',
  'small', 2.5, FALSE, 382.6, 50,
  'cancelled', now() - interval '3 hours', now() - interval '178 minutes', NULL, NULL, NULL),
 
 -- 1011: rejected because the photo showed a person
-(1011, 3, '01100000011', 'Nasr City, Cairo', 'Maadi, Cairo',
+(1011, 3, 'receiver11@example.com', 'Nasr City, Cairo', 'Maadi, Cairo',
  'medium', 2.0, FALSE, 357.0, 0,
  'rejected', now() - interval '2 hours', NULL, NULL, NULL, NULL),
 
 -- 1012: the receiver did not take it, package is going back to the sender
-(1012, 2, '01100000012', '6th of October, Giza', 'New Cairo, Cairo',
+(1012, 2, 'receiver12@example.com', '6th of October, Giza', 'New Cairo, Cairo',
  'medium', 1.8, FALSE, 326.0, 0,
  'returning', now() - interval '5 hours', now() - interval '297 minutes',
  31.1800, 29.8800, now() + interval '35 minutes'),
 
 -- 1013: back with the sender
-(1013, 1, '01100000013', 'Nasr City, Cairo', 'Mokattam, Cairo',
+(1013, 1, 'receiver13@example.com', 'Nasr City, Cairo', 'Mokattam, Cairo',
  'small', 1.2, FALSE, 250.8, 0,
  'returned', now() - interval '2 days', now() - interval '2 days' + interval '4 minutes',
  31.2156, 29.9553, NULL);
@@ -135,6 +136,10 @@ SELECT setval(pg_get_serial_sequence('users', 'user_id'), 4);
 UPDATE orders SET review_started_at = now() - interval '3 minutes' WHERE order_id = 1002;
 UPDATE orders SET reject_reason = 'person', reject_note = 'A person is visible in the photo' WHERE order_id = 1011;
 UPDATE orders SET first_trip_discount = FALSE;
+-- The receiver's OTP email goes out when the 15-minute window after confirmation is over. For the orders whose
+-- window is already over we pretend it was sent, so the server does not email them all when it starts.
+UPDATE orders SET receiver_notified_at = confirmed_at + interval '15 minutes'
+ WHERE confirmed_at IS NOT NULL AND confirmed_at + interval '15 minutes' < now();
 INSERT INTO order_photos (order_id, image, mime, label, attempts)
 VALUES (1002, convert_to('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#2a3723"/><rect x="150" y="90" width="180" height="140" rx="10" fill="#dcbc98"/><rect x="150" y="90" width="180" height="34" rx="10" fill="#c9a77f"/><rect x="225" y="90" width="30" height="140" fill="#b9bba8" opacity=".7"/><text x="240" y="285" font-size="18" text-anchor="middle" fill="#e8e5dd" font-family="sans-serif">sample photo</text></svg>', 'UTF8'),
         'image/svg+xml', 'unclear 55%', 3);

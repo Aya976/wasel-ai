@@ -45,7 +45,7 @@ CREATE TYPE photo_result AS ENUM ('approved', 'rejected', 'manual_review');
 -- PART 2: TABLE users  (the senders who have an account on the website)
 -- The chatbot needs this to know WHO is asking, so it never shows
 -- someone else's order.
--- Receivers have NO account: they are just a phone number inside "orders".
+-- Receivers have NO account: they are just an email address inside "orders".
 -- ---------------------------------------------------------------------------
 CREATE TABLE users (
     -- GENERATED ... AS IDENTITY = the database counts for us: 1, 2, 3 ...
@@ -55,8 +55,20 @@ CREATE TABLE users (
     email       TEXT        NOT NULL UNIQUE,
     -- 'admin' can review photos and see every order. Everyone else is a 'user'.
     role        TEXT        NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+    -- Never the password itself: a salted scrypt hash made by auth.py.
+    password_hash TEXT      NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A login session. We store only the SHA-256 hash of the token the browser holds, so a copy of
+-- this table cannot be used to log in. Deleting a row logs that browser out.
+CREATE TABLE sessions (
+    token_hash  TEXT        PRIMARY KEY,
+    user_id     INTEGER     NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX idx_sessions_user ON sessions(user_id);
 
 
 -- ---------------------------------------------------------------------------
@@ -70,9 +82,9 @@ CREATE TABLE orders (
     -- whose sender does not exist.
     sender_id            INTEGER       NOT NULL REFERENCES users(user_id),
 
-    -- The receiver is only a phone number. They get an OTP on this phone to
-    -- open the package box. We do NOT store the OTP here (see README).
-    receiver_phone       TEXT          NOT NULL,
+    -- The receiver is only an email address. Wasel emails them the OTP that opens
+    -- the car (see mailer.py). We do NOT store the OTP here (see README).
+    receiver_email       TEXT          NOT NULL,
 
     pickup_address       TEXT          NOT NULL,
     destination_address  TEXT          NOT NULL,
@@ -95,6 +107,10 @@ CREATE TABLE orders (
     created_at           TIMESTAMPTZ   NOT NULL DEFAULT now(),
     -- NULL (empty) until the order is confirmed. The 15-minute window starts here.
     confirmed_at         TIMESTAMPTZ,
+
+    -- NULL until the receiver's email (with the OTP) has been sent. It is sent once, when the
+    -- 15-minute window after confirmation is over and the order is still going ahead.
+    receiver_notified_at TIMESTAMPTZ,
     updated_at           TIMESTAMPTZ   NOT NULL DEFAULT now(),
 
     -- Where the car is now. Two numbers (latitude, longitude) so the website
@@ -121,8 +137,8 @@ CREATE TABLE orders (
 -- An INDEX is like the index at the back of a book: it lets the database
 -- find "all orders of user 3" fast, without reading every row.
 CREATE INDEX idx_orders_sender ON orders(sender_id);
--- Receivers track with order ID + phone, so we search by phone too.
-CREATE INDEX idx_orders_receiver_phone ON orders(receiver_phone);
+-- Receivers track with order ID + email, so we search by email too.
+CREATE INDEX idx_orders_receiver_email ON orders(lower(receiver_email));
 
 
 -- ---------------------------------------------------------------------------

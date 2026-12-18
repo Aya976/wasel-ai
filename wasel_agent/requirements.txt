@@ -7,3 +7,7 @@ uvicorn
 psycopg[binary]>=3.3
 python-dotenv
 tzdata
+ultralytics
+pillow
+langgraph-checkpoint-postgres
+psycopg-pool

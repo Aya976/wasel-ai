@@ -4,39 +4,53 @@ RUN IT (Docker database and Ollama must be running), from the wasel_agent folder
     python -m uvicorn api:app --reload
 Then open
     http://127.0.0.1:8000/        the website (the files in ../wasel_web are served from here)
-    http://127.0.0.1:8000/docs    the list of API calls, to try them in the browser
+    http://127.0.0.1:8000/docs    the list of API calls, to try in the browser
+
+LOGIN
+    POST /api/login  {email, password}  sets the cookie "wasel_session" (see auth.py).
+    Every other call finds the user from that cookie. The chat uses the same cookie:
 
 THE CHAT ENDPOINT
     POST /chat
-    Header:  X-User-Id: 1          (leave it out for a guest: a guest has no orders)
     Body:    {"message": "where is my order 1003?", "session_id": "abc"}
     Answer:  {"reply": "..."}
+    Without a login cookie the caller is a guest: a guest can ask questions but has no orders.
+    A logged-in user has ONE saved conversation (in PostgreSQL). It survives a restart of the server and a reload
+    of the page. GET /chat/history returns it, DELETE /chat/history starts a new one.
 
-!! BEFORE THIS GOES ONLINE: the X-User-Id header is a stand-in for the website's login.
-   Anyone who can call this API can claim to be any user. Replace current_user_id() here and
-   current_user() in site_api.py with a check of the real login session or token.
+The site and the API share one address, so the browser sends the cookie by itself and no CORS is needed.
 """
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Cookie, Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from agent import chat
-from site_api import router as site_router
+import auth
+from agent import chat, clear_history, history
+from site_api import router as site_router, send_due_receiver_emails
 
-app = FastAPI(title="Wasel AI")
+async def _email_job():
+    """Every 30 seconds: email the delivery code to receivers whose order passed its 15-minute window."""
+    while True:
+        try:
+            await asyncio.to_thread(send_due_receiver_emails)
+        except Exception as error:         # the database is down for a moment: try again next round
+            print(f"email job: {type(error).__name__}")
+        await asyncio.sleep(30)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_email_job())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Wasel AI", lifespan=lifespan)
 app.include_router(site_router)
-
-# Only needed when the website is opened from another address (for example python -m http.server 5173).
-# When the API serves the website itself (http://127.0.0.1:8000/) the browser does not need CORS at all.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-User-Id"],
-)
 
 
 class ChatRequest(BaseModel):
@@ -48,9 +62,10 @@ class ChatResponse(BaseModel):
     reply: str
 
 
-def current_user_id(x_user_id: int = Header(default=0, ge=0)) -> int:
-    # TODO: replace with the real login check. 0 = a guest (no orders, can still ask questions).
-    return x_user_id
+def current_user_id(wasel_session: str | None = Cookie(default=None)) -> int:
+    """The id of the logged-in user from the session cookie, or 0 for a guest."""
+    user = auth.user_from_token(wasel_session)
+    return user["user_id"] if user else 0
 
 
 @app.get("/health")
@@ -64,10 +79,34 @@ def chat_endpoint(body: ChatRequest, user_id: int = Depends(current_user_id)) ->
     if not message:
         raise HTTPException(status_code=422, detail="message is empty")
     try:
-        return ChatResponse(reply=chat(message, user_id, body.session_id))
+        return ChatResponse(reply=chat(message, user_id, body.session_id, remember=True))
     except Exception as error:  # Ollama or the database is down: no stack traces to the user
         print(f"chat failed: {type(error).__name__}: {error}")
         raise HTTPException(status_code=503, detail="The assistant is unavailable right now. Please try again.")
+
+
+class HistoryItem(BaseModel):
+    role: str
+    text: str
+
+
+@app.get("/chat/history", response_model=list[HistoryItem])
+def chat_history(user_id: int = Depends(current_user_id)) -> list[dict]:
+    try:
+        return history(user_id)
+    except Exception as error:
+        print(f"chat history failed: {type(error).__name__}: {error}")
+        raise HTTPException(status_code=503, detail="The history is unavailable right now.")
+
+
+@app.delete("/chat/history")
+def delete_chat_history(user_id: int = Depends(current_user_id)) -> dict:
+    try:
+        clear_history(user_id)
+    except Exception as error:
+        print(f"chat history delete failed: {type(error).__name__}: {error}")
+        raise HTTPException(status_code=503, detail="The history is unavailable right now.")
+    return {"ok": True}
 
 
 # The website. Mounted last, so the API routes above win.

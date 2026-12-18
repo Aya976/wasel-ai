@@ -6,3 +6,6 @@ chroma_db/
 
 # Study guide PDF (kept on the team computers, not on GitHub)
 Wasel_AI_Project_Guide.pdf
+
+# Receiver emails written instead of sent (see wasel_agent/mailer.py)
+wasel_agent/outbox/
