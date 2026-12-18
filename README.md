@@ -1,7 +1,9 @@
 # Wasel AI
 
-A chatbot for Wasel, a self-driving package delivery service in Greater Cairo. It answers questions
-from a knowledge base (RAG) and can read, cancel and edit a customer's orders.
+Wasel is a self-driving package delivery service in Greater Cairo. This project has a website
+(send a package, track it, admin photo review) and a chatbot (Wasel AI) that answers questions from a
+knowledge base (RAG) and can read, cancel and edit a customer's orders. The website and the chatbot
+share one PostgreSQL database.
 
 The project has four parts:
 
@@ -66,25 +68,36 @@ A website (plain HTML, CSS and JavaScript, no build step). **The website and the
 - `map-data.js`: the map for the website, generated from `wasel_agent/map_data.json` by `build_map_data.py`. Run `python build_map_data.py` after changing the map.
 - Run it: start the API (see below) and open http://127.0.0.1:8000/ . The API serves the website files itself.
 
-## First-time setup
+## First-time setup (once per computer)
 
-1. Install Docker Desktop and Ollama, then pull the models:
-   `ollama pull bge-m3` and `ollama pull qwen3:4b-instruct`
+You need Python 3.11, Docker Desktop and Ollama. Then, from the project folder:
+
+1. Pull the AI models: `ollama pull bge-m3` and `ollama pull qwen3:4b-instruct`
 2. Install the Python packages:
    `pip install -r wasel_db/requirements.txt` and `pip install -r wasel_agent/requirements.txt`
 3. Create the database settings: in `wasel_db`, copy `.env.example` to `.env` and set a password.
-4. Build the knowledge base once: in `wasel_kb`, run `python ingest.py`.
+   (`.env` is not on GitHub, so every person makes their own.)
+4. Build the knowledge base: in `wasel_kb`, run `python ingest.py`. (`chroma_db/` is not on GitHub either.)
 
-## How to run it
+Every computer has its own database, so orders made on one computer do not appear on another.
 
-1. Open Docker Desktop and Ollama.
-2. Start the database: `cd wasel_db` then `docker compose up -d`
-3. Chat in the terminal: `cd wasel_agent` then `python agent.py`
-   (user 1 = Sara, `python agent.py 2` = Omar, `python agent.py 3` = Mona)
-4. Or run the website and the API together: `python -m uvicorn api:app --reload`, then open
-   http://127.0.0.1:8000/ (the website with the chat bubble) or http://127.0.0.1:8000/docs (the list of API calls).
-   The header `X-User-Id: 1` stands in for the login. On the website's login page, pick a demo account
-   (Sara, Omar, Mona, or the admin who reviews photos).
+## How to run the website (every time)
+
+1. Open **Docker Desktop** and **Ollama**. Wait until Docker is running.
+2. Start the database (it can stay on afterwards):
+   `cd wasel_db` then `docker compose up -d`
+3. Start the server and leave the window open:
+   `cd wasel_agent` then `python -m uvicorn api:app --reload`
+4. Open http://127.0.0.1:8000/ in the browser. On the login page pick a demo account
+   (Sara, Omar, Mona, or the admin who reviews photos). The chat bubble is in the bottom corner.
+5. To stop: press Ctrl+C in the server window.
+
+Notes:
+- The first chat answer can take a minute or two, because the model loads into memory. Later answers are faster.
+- The server window prints a line for every request. This is normal. It never "finishes".
+- http://127.0.0.1:8000/docs lists every API call. The header `X-User-Id: 1` stands in for the login.
+- To chat in the terminal instead: `cd wasel_agent` then `python agent.py` (user 1 = Sara, `python agent.py 2` = Omar, `python agent.py 3` = Mona).
+- To start again with clean sample data: in `wasel_db`, run `docker compose down -v` then `docker compose up -d`.
 
 The website API (`wasel_agent/site_api.py`) uses the same rules as the chatbot: prices from `pricing_tools.py`,
 distances from `map_tools.py`, cancel and change from `order_actions.py`. The photo check is still a
@@ -92,8 +105,8 @@ simulation (`check_photo`, where the YOLO model goes), and the "Next step" demo 
 without a real car (switch it off with the environment variable `WASEL_DEMO=0`).
 
 Orders 1003 and 1004 are for trying cancel and edit, and order 1002 is waiting for the admin's photo review.
-Run `python test_helpers.py` to put them back (1003 = inside the 15-minute window, 1004 = outside it,
-1002 = in review with a fresh 10-minute timer).
+Run `python test_helpers.py` (in `wasel_agent`) to put them back (1003 = inside the 15-minute window,
+1004 = outside it, 1002 = in review with a fresh 10-minute timer).
 
 ## How to test it
 
@@ -117,7 +130,9 @@ The six places are: New Cairo, Zamalek, Maadi, Mokattam, 6th of October, Nasr Ci
 
 ## Not built yet
 
-- Real login (the API trusts the `X-User-Id` header for now)
-- Chat history is kept in memory only
-- Receiver tracking (order ID + phone)
-- Outside the chatbot: website, payments, photo check, admin review, OTP and notifications, car integration
+- Real login (the API trusts the `X-User-Id` header for now, so anyone could claim to be any user)
+- The real photo check (YOLO). `check_photo` in `site_api.py` is a simulation.
+- Real payments (the website uses a demo payment) and notifications (SMS or email)
+- Chat history is kept in memory only (it is lost when the server restarts)
+- The bot has no receiver mode (receivers use the website's tracking page with order ID + phone)
+- Car integration: the Raspberry Pi, sending the car along the route, and obstacle avoidance
