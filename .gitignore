@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 chroma_db/
 *.zip
+
+# Study guide PDF (kept on the team computers, not on GitHub)
+Wasel_AI_Project_Guide.pdf
