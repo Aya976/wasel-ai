@@ -190,7 +190,7 @@ def _run_read_tool(name: str, args: dict, user_id: int, user_text: str) -> dict:
         km = get_route_distance_km(args.get("pickup"), args.get("destination"))
         if km is None:
             return {"ok": False, "message": "One of these places is not on our map. We deliver between: "
-                    "Heliopolis, Nasr City, New Cairo, Zamalek, Maadi, Dokki."}
+                    "New Cairo, Zamalek, Maadi, Mokattam, 6th of October, Nasr City."}
         if km == 0:
             return {"ok": False, "message": "Pickup and destination are the same place."}
         return calculate_price(km, args.get("size"))

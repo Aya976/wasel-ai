@@ -79,7 +79,10 @@ def test_list_orders_only_mine_newest_first():
     result = list_orders(user_id=1)
     ids = [o["order_id"] for o in result["orders"]]
     assert set(ids) == {1001, 1002, 1003, 1006, 1010, 1013}
-    assert ids[0] == 1001            # created 2 minutes ago = newest
+    # newest first: compare with the creation times in the database (they move when the window orders are reset)
+    from db import fetch_all
+    expected = [r["order_id"] for r in fetch_all("SELECT order_id FROM orders WHERE sender_id = 1 ORDER BY created_at DESC")]
+    assert ids == expected
     assert 1004 not in ids           # Omar's order
 
 

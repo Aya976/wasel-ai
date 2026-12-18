@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "wasel-api",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "api:app", "--app-dir", "wasel_agent", "--port", "8000"],
+      "port": 8000
+    },
+    {
+      "name": "wasel-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5173", "--directory", "wasel_web"],
+      "port": 5173
+    }
+  ]
+}

@@ -53,6 +53,8 @@ CREATE TABLE users (
     name        TEXT        NOT NULL,
     phone       TEXT        NOT NULL UNIQUE,   -- UNIQUE = no two users share it
     email       TEXT        NOT NULL UNIQUE,
+    -- 'admin' can review photos and see every order. Everyone else is a 'user'.
+    role        TEXT        NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -103,6 +105,14 @@ CREATE TABLE orders (
     -- An ESTIMATE only. The chatbot must never promise it.
     estimated_arrival    TIMESTAMPTZ,
 
+    -- Photo review: the admin has 10 minutes from this moment (NULL if no review).
+    review_started_at    TIMESTAMPTZ,
+    -- Why a request was rejected: prohibited, person, oversized, other, timeout.
+    reject_reason        TEXT,
+    reject_note          TEXT,
+    -- TRUE if the 50% first-trip discount was applied to price_egp.
+    first_trip_discount  BOOLEAN       NOT NULL DEFAULT FALSE,
+
     -- You cannot be confirmed before you were created.
     CONSTRAINT confirmed_after_created
         CHECK (confirmed_at IS NULL OR confirmed_at >= created_at)
@@ -142,6 +152,22 @@ CREATE TABLE photo_checks (
     checked_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_photo_checks_order ON photo_checks(order_id);
+
+
+-- ---------------------------------------------------------------------------
+-- PART 5b: TABLE order_photos  (the photo, only while an admin must look at it)
+-- The website saves the photo here when a request goes to manual review, and
+-- deletes it as soon as the admin decides (or the 10 minutes run out).
+-- Privacy: photos are used only to process the delivery.
+-- ---------------------------------------------------------------------------
+CREATE TABLE order_photos (
+    order_id     INTEGER      PRIMARY KEY REFERENCES orders(order_id) ON DELETE CASCADE,
+    image        BYTEA        NOT NULL,
+    mime         TEXT         NOT NULL,
+    label        TEXT,                          -- what the check saw, e.g. 'unclear 55%'
+    attempts     INTEGER      NOT NULL DEFAULT 1,
+    uploaded_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
 
 
 -- ---------------------------------------------------------------------------

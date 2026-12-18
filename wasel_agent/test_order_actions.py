@@ -21,8 +21,8 @@ def order(oid):
 # --- the map ---------------------------------------------------------------
 
 def test_places_are_understood():
-    assert find_place("Zamalek, Cairo") == "N4"
-    assert find_place("الزمالك") == "N4"
+    assert find_place("Zamalek, Cairo") == "N2"
+    assert find_place("الزمالك") == "N2"
     assert find_place("node 5") == "N5"
     assert find_place("node ٥") == "N5"
     assert find_place("Alexandria") is None
@@ -31,8 +31,8 @@ def test_places_are_understood():
 
 
 def test_route_distances():
-    assert get_route_distance_km("Nasr City", "Zamalek") == 19.5
-    assert get_route_distance_km("Zamalek", "Nasr City") == 19.5   # same both ways
+    assert get_route_distance_km("Nasr City", "Zamalek") == 36.8
+    assert get_route_distance_km("Zamalek", "Nasr City") == 36.8   # same both ways
     assert get_route_distance_km("Nasr City", "Alexandria") is None
 
 
@@ -94,15 +94,15 @@ def test_cancelling_twice():
 def test_preview_change_shows_price_and_changes_nothing():
     preview = preview_change_destination(1003, "Maadi", user_id=1)
     assert preview["ok"] is True
-    assert preview["destination"] == "Maadi, Cairo" and preview["distance_km"] == 33.3
-    assert preview["new_price_egp"] == 358.1
+    assert preview["destination"] == "Maadi, Cairo" and preview["distance_km"] == 31.0
+    assert preview["new_price_egp"] == 342.0
     assert order(1003)["destination_address"] == "Zamalek, Cairo"
 
 
 def test_change_destination_updates_address_and_price():
-    assert execute_change_destination(1003, 1, "Maadi, Cairo", agreed_price=358.1)["ok"] is True
+    assert execute_change_destination(1003, 1, "Maadi, Cairo", agreed_price=342.0)["ok"] is True
     assert order(1003)["destination_address"] == "Maadi, Cairo"
-    assert float(order(1003)["price_egp"]) == 358.1
+    assert float(order(1003)["price_egp"]) == 342.0
 
 
 def test_price_must_be_the_one_the_user_agreed_to():

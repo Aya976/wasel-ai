@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wasel · واصل</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#/" aria-label="Wasel">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#2a3723"/>
+        <path d="M10 28 C 16 28, 14 14, 20 14 S 24 28, 30 12" stroke="#dcbc98" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <circle cx="10" cy="28" r="3.2" fill="#e8e5dd"/><circle cx="30" cy="12" r="3.2" fill="#dcbc98"/>
+      </svg>
+      <span>Wasel <small>واصل</small></span>
+    </a>
+    <nav class="nav" id="nav"></nav>
+    <div class="tools" id="tools"></div>
+  </header>
+  <main id="app"></main>
+  <div class="footer" id="footer" style="max-width:1280px;margin:0 auto 40px;padding-inline:clamp(16px,4vw,40px)"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="map-data.js"></script>
+  <script src="core.js"></script>
+  <script src="chat.js"></script>
+  <script src="pages.js"></script>
+</body>
+</html>

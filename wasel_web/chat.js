@@ -1,0 +1,74 @@
+/* chat.js : the Wasel AI chat bubble. It talks to POST /chat (the same chatbot as the terminal one).
+   The chatbot reads and changes the SAME database as this website, so after every answer the page looks again. */
+(function () {
+  'use strict';
+  const { $, esc, t } = W;
+  const SID_KEY = 'wasel.chat.session';
+  const sid = () => {
+    let v = sessionStorage.getItem(SID_KEY);
+    if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem(SID_KEY, v); }
+    return v;
+  };
+
+  let box = null, open = false, busy = false, owner = null;     // owner = the user the visible conversation belongs to
+  let log = [];                                                  // [{who:'me'|'bot'|'note', text}]
+
+  function build() {
+    box = document.createElement('div');
+    box.id = 'chat';
+    document.body.appendChild(box);
+  }
+
+  function render() {
+    if (!box) build();
+    const lang = W.lang();
+    box.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    const bubbles = log.map((m) => `<div class="msg ${m.who}">${esc(m.text)}</div>`).join('')
+      + (busy ? `<div class="msg bot typing"><i></i><i></i><i></i><span class="sr">${t('chat_thinking')}</span></div>` : '');
+    box.innerHTML = `
+      <button class="chat-fab ${open ? 'hidden' : ''}" id="chatFab" aria-label="${t('chat_open')}" title="${t('chat_open')}">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>
+      </button>
+      <section class="chat-panel ${open ? '' : 'hidden'}" role="dialog" aria-label="${t('chat_title')}">
+        <header><div><b>${t('chat_title')}</b><small>${t('chat_sub')}</small></div><button class="icon-btn" id="chatClose" aria-label="${t('chat_close')}">✕</button></header>
+        <div class="chat-log" id="chatLog">${bubbles}</div>
+        ${log.some((m) => m.who === 'me') ? '' : `<div class="chat-chips">${['chat_q1', 'chat_q2', 'chat_q3'].map((k) => `<button data-q="${k}">${t(k)}</button>`).join('')}</div>`}
+        <form id="chatForm" autocomplete="off"><input id="chatInput" class="input" maxlength="2000" placeholder="${t('chat_placeholder')}" ${busy ? 'disabled' : ''}><button class="btn small" ${busy ? 'disabled' : ''}>${t('chat_send')}</button></form>
+      </section>`;
+    const lg = $('#chatLog'); if (lg) lg.scrollTop = lg.scrollHeight;
+    $('#chatFab').onclick = () => { open = true; render(); const i = $('#chatInput'); if (i) i.focus(); };
+    $('#chatClose').onclick = () => { open = false; render(); };
+    $('#chatForm').onsubmit = (e) => { e.preventDefault(); const i = $('#chatInput'); const v = i.value.trim(); if (v) send(v); };
+    box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => send(t(b.dataset.q))));
+  }
+
+  async function send(text) {
+    if (busy) return;
+    log.push({ who: 'me', text }); busy = true; render();
+    const me = W.user();
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (me) headers['X-User-Id'] = String(me.id);
+      const res = await fetch(W.API + '/chat', { method: 'POST', headers, body: JSON.stringify({ message: text, session_id: sid() }) });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      log.push({ who: 'bot', text: data.reply });
+    } catch (e) {
+      log.push({ who: 'note', text: t('chat_error') });
+    }
+    busy = false; render();
+    if (W.afterChat) W.afterChat();       // the assistant may have cancelled or changed an order
+  }
+
+  // Called by the navigation after every page change (and when the language or the user changes).
+  W.chatRefresh = () => {
+    const me = W.user(), id = me ? me.id : 0;
+    if (owner !== id) {                    // another person logged in: a new conversation, so nobody sees someone else's
+      owner = id; log = []; sessionStorage.removeItem(SID_KEY);
+      log.push({ who: 'bot', text: t('chat_welcome') });
+      if (!me) log.push({ who: 'note', text: t('chat_guest') });
+    }
+    render();
+    const i = $('#chatInput'); if (open && i && !busy) i.focus();
+  };
+})();
