@@ -392,6 +392,11 @@ def chat_reply(message: str, user_id: int, session_id: str = "default", remember
         config["configurable"].update(image=image, lang=lang)
         human = HumanMessage(message or PHOTO_ONLY, additional_kwargs={"has_image": True})
     elif franco.is_franco(message) and yes_or_no(message) is None:
+        if franco.unknown_words(message):
+            # answered by code; also clears a waiting yes/no, so a later "yes" can't act on an old preview
+            graph.update_state(config, {"pending": None, "messages": [
+                HumanMessage(message), AIMessage(franco.UNKNOWN_REPLY)]}, as_node="text_search")
+            return franco.UNKNOWN_REPLY, []
         human = HumanMessage(franco.to_english(message), additional_kwargs={"lang": "ar", "original": message})
     else:
         human = HumanMessage(message)
