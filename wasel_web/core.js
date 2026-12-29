@@ -20,7 +20,13 @@
   /* ---------------------------------------------------------------- languages */
   const STR = {
     en: {
-      nav_home: 'Home', nav_new: 'New request', nav_orders: 'My orders', nav_track: 'Track a package', nav_admin: 'Admin',
+      nav_home: 'Home', nav_products: 'Products',
+      prod_title: 'Products', prod_browse: 'Browse products', prod_sell: 'Sell a product', prod_none: 'No products yet. Be the first to add one.',
+      prod_type: 'Type of product', prod_type_ph: 'furniture', prod_name: 'Product name', prod_name_ph: 'gaming chair', prod_image: 'Product image',
+      prod_desc: 'Description (at least 2 sentences)', prod_desc_ph: 'Describe the product. Say what condition it is in.', prod_add: 'Add product', prod_price: 'Price (EGP)', prod_egp: 'EGP',
+      prod_added: 'Your product was added.', prod_missing: 'Please fill in all the fields.', prod_login: 'Log in to sell a product.',
+      chat_attach: 'Attach a photo', chat_remove: 'Remove photo', chat_expand: 'Full screen', chat_shrink: 'Exit full screen', chat_photo: 'Photo',
+      nav_new: 'New request', nav_orders: 'My orders', nav_track: 'Track a package', nav_admin: 'Admin',
       login: 'Log in', signup: 'Sign up', logout: 'Log out', theme: 'Theme', language: 'Language',
       hero_eyebrow: 'Self-driving delivery · Greater Cairo',
       hero_title: 'Send it. <em>We will drive it.</em>',
@@ -125,7 +131,13 @@
       welcome: 'Hi, {name}', loggedout: 'You are logged out.',
     },
     ar: {
-      nav_home: 'الرئيسية', nav_new: 'طلب جديد', nav_orders: 'طلباتي', nav_track: 'تتبع طرد', nav_admin: 'الإدارة',
+      nav_home: 'الرئيسية', nav_products: 'المنتجات',
+      prod_title: 'المنتجات', prod_browse: 'تصفح المنتجات', prod_sell: 'اعرض منتجًا للبيع', prod_none: 'لا توجد منتجات بعد. كن أول من يضيف منتجًا.',
+      prod_type: 'نوع المنتج', prod_type_ph: 'أثاث', prod_name: 'اسم المنتج', prod_name_ph: 'كرسي ألعاب', prod_image: 'صورة المنتج',
+      prod_desc: 'الوصف (جملتان على الأقل)', prod_desc_ph: 'صف المنتج واذكر حالته.', prod_add: 'أضف المنتج', prod_price: 'السعر (بالجنيه)', prod_egp: 'جنيه',
+      prod_added: 'تمت إضافة منتجك.', prod_missing: 'من فضلك املأ كل الحقول.', prod_login: 'سجّل الدخول لعرض منتج للبيع.',
+      chat_attach: 'أرفق صورة', chat_remove: 'إزالة الصورة', chat_expand: 'ملء الشاشة', chat_shrink: 'الخروج من ملء الشاشة', chat_photo: 'صورة',
+      nav_new: 'طلب جديد', nav_orders: 'طلباتي', nav_track: 'تتبع طرد', nav_admin: 'الإدارة',
       login: 'تسجيل الدخول', signup: 'إنشاء حساب', logout: 'تسجيل الخروج', theme: 'الوضع', language: 'اللغة',
       hero_eyebrow: 'توصيل ذاتي القيادة · القاهرة الكبرى',
       hero_title: 'ابعتها. <em>واحنا نوصلها.</em>',
@@ -290,6 +302,12 @@
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
   });
+
+  // One product with the four things the seller entered. Used by the Products page and by the chat.
+  W.productCard = (p) => `<article class="product">
+      <img src="${W.esc(W.API + p.image_url)}" alt="${W.esc(p.name)}" loading="lazy">
+      <div><span class="chip">${W.esc(p.type)}</span><h3 dir="auto">${W.esc(p.name)}</h3><p dir="auto">${W.esc(p.description)}</p>${p.price_egp == null ? '' : `<b class="price">${W.money(p.price_egp)} ${W.t('prod_egp')}</b>`}</div>
+    </article>`;
 
   /* ---------------------------------------------------------------- t() */
   W.lang = () => S.lang || 'en';

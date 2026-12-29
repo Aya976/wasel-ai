@@ -22,7 +22,7 @@ You can send any legal item that is not on this list. These items are prohibited
 - Illegal drugs.
 - Flammable items, aerosols and perfume.
 - Cash (money) and payment cards (bank or credit cards).
-- Perishable food (for example cooked meals and fresh food).
+- Perishable food (for example cooked meals and fresh food, including fruit and vegetables such as apples and bananas).
 - Anything that is illegal in Egypt.
 
 ## Fragile items and liquids

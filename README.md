@@ -163,3 +163,13 @@ The six places are: New Cairo, Zamalek, Maadi, Mokattam, 6th of October, Nasr Ci
 - Real payments (the website uses a demo payment on purpose). The only notification is the receiver's OTP email, no SMS and no emails to the sender
 - The bot has no receiver mode (receivers use the website's tracking page with order ID + email)
 - Car integration: the Raspberry Pi, sending the car along the route, and obstacle avoidance
+
+## Products (multimodal search)
+
+The **Products** page lets a logged-in user add a product (type, name, image, description of at least 2 sentences, price in EGP); anyone can browse. In the chat a buyer can type what they want, send a photo, or both.
+
+- Words are matched with `bge-m3`, photos with CLIP (`openai/clip-vit-base-patch32`, about 600 MB, downloaded the first time). Install `transformers` (in `wasel_agent/requirements.txt`).
+- Code: `wasel_agent/products.py`; table: `wasel_db/sql/03_products.sql` (created automatically).
+- The match limits `TEXT_MIN` and `IMAGE_MIN` were set on a few test items only: check them with real photos.
+- Test: `python test_products.py` (Docker + Ollama).
+

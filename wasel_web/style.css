@@ -350,3 +350,26 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .92rem; }
 #chatForm { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 #chatForm .input { flex: 1; min-width: 0; }
 @media (max-width: 520px) { #chat { inset-inline-end: 12px; bottom: 12px; } .toasts { bottom: 84px; } }
+
+/* ---------- products ---------- */
+.prod-tabs { margin: 14px 0 22px; }
+.products { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.product { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.product img { width: 100%; height: 200px; object-fit: contain; background: var(--surface-2); display: block; }
+.product > div { padding: 12px 14px; }
+.product h3 { margin: 8px 0 4px; font-size: 1.05rem; }
+.product p { color: var(--muted); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prod-form { max-width: 620px; }
+.prod-form textarea { resize: vertical; font: inherit; }
+.prod-preview { max-width: 220px; max-height: 220px; border-radius: 12px; }
+.prod-preview.hidden { display: none; }
+/* ---------- chat: photos, product cards, full screen ---------- */
+.chat-log .product { flex: none; max-width: min(86%, 420px); }
+.chat-log .product img { height: 160px; }
+.msg-photo { display: block; max-width: 180px; max-height: 180px; border-radius: 10px; margin-bottom: 6px; }
+.chat-attach { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
+.chat-attach img { height: 56px; border-radius: 8px; }
+.chat-panel header > div { flex: 1; }
+.chat-panel.full { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; border: 0; }
+.chat-panel.full .chat-log, .chat-panel.full #chatForm, .chat-panel.full .chat-chips, .chat-panel.full .chat-attach { width: 100%; max-width: 900px; margin-inline: auto; }
+.product .price { display: block; margin-top: 8px; color: var(--accent); }

@@ -42,6 +42,7 @@ from db import fetch_all, fetch_one, get_conn  # noqa: E402
 import auth  # noqa: E402
 import mailer  # noqa: E402
 import photo_check as yolo  # noqa: E402
+import products  # noqa: E402
 import order_actions as actions  # noqa: E402
 from map_tools import PLACES, find_place, get_route_distance_km  # noqa: E402
 from orders_tools import NOT_FOUND_MESSAGE, _parse_order_id  # noqa: E402
@@ -324,6 +325,9 @@ REASON_TEXT = {
     "prohibited": ("a prohibited item", "غرض ممنوع"),
     "oversized": ("an oversized object", "جسم كبير الحجم"),
 }
+
+
+decode_photo = _decode_photo          # also used by the chat (api.py)
 
 
 def check_photo(raw: bytes) -> dict:
@@ -632,3 +636,40 @@ def approve(order_id: str, admin: dict = Depends(current_admin)) -> dict:
 @router.post("/admin/reviews/{order_id}/reject")
 def reject(order_id: str, body: Reject, admin: dict = Depends(current_admin)) -> dict:
     return _decide(order_id, "rejected", "rejected", f"rejected by an admin: {body.reason}", (body.reason, body.note.strip() or None))
+
+
+# ------------------------------------------------------------------ products (sellers upload, buyers only view)
+
+class NewProduct(BaseModel):
+    type: str = Field(max_length=200)
+    name: str = Field(max_length=300)
+    description: str = Field(max_length=2000)
+    price: float
+    image: str = Field(max_length=1_000_000)      # a data URL
+
+
+@router.get("/products")
+def all_products() -> dict:
+    """Anyone can look. There is no call to edit or delete a product."""
+    return {"products": products.list_products()}
+
+
+@router.post("/products", status_code=201)
+def add_product(body: NewProduct, user: dict = Depends(current_user)) -> dict:
+    raw, mime = _decode_photo(body.image)
+    try:
+        return products.add_product(user["user_id"], body.type, body.name, body.description, body.price, raw, mime)
+    except products.BadProduct as error:
+        raise _fail(422, *error.args)
+    except Exception as error:        # Ollama or the image model is not available
+        print(f"add product failed: {type(error).__name__}: {error}")
+        raise _fail(503, "product_down", "The product could not be saved right now. Please try again.",
+                    "تعذر حفظ المنتج الآن. حاول مرة أخرى.")
+
+
+@router.get("/products/{product_id}/image")
+def product_image(product_id: int) -> Response:
+    found = products.get_image(product_id)
+    if found is None:
+        raise _fail(404, "not_found", "No such image.", "لا توجد صورة.")
+    return Response(content=found[0], media_type=found[1], headers={"X-Content-Type-Options": "nosniff"})

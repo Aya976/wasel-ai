@@ -12,8 +12,8 @@ LOGIN
 
 THE CHAT ENDPOINT
     POST /chat
-    Body:    {"message": "where is my order 1003?", "session_id": "abc"}
-    Answer:  {"reply": "..."}
+    Body:    {"message": "where is my order 1003?", "session_id": "abc", "image": "data:image/jpeg;base64,..." (optional)}
+    Answer:  {"reply": "...", "products": [...]}
     Without a login cookie the caller is a guest: a guest can ask questions but has no orders.
     A logged-in user has ONE saved conversation (in PostgreSQL). It survives a restart of the server and a reload
     of the page. GET /chat/history returns it, DELETE /chat/history starts a new one.
@@ -29,8 +29,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import auth
-from agent import chat, clear_history, history
-from site_api import router as site_router, send_due_receiver_emails
+from agent import chat_reply, clear_history, history
+from site_api import decode_photo, router as site_router, send_due_receiver_emails
 
 async def _email_job():
     """Every 30 seconds: email the delivery code to receivers whose order passed its 15-minute window."""
@@ -54,12 +54,15 @@ app.include_router(site_router)
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(default="", max_length=2000)
+    image: str | None = Field(default=None, max_length=1_000_000)   # optional photo, as a data URL
+    lang: str = Field(default="en", pattern="^(en|ar)$")            # the website's language
     session_id: str = Field(default="default", min_length=1, max_length=100)
 
 
 class ChatResponse(BaseModel):
     reply: str
+    products: list[dict] = []
 
 
 def current_user_id(wasel_session: str | None = Cookie(default=None)) -> int:
@@ -76,10 +79,12 @@ def health() -> dict:
 @app.post("/chat", response_model=ChatResponse)
 def chat_endpoint(body: ChatRequest, user_id: int = Depends(current_user_id)) -> ChatResponse:
     message = body.message.strip()
-    if not message:
+    image = decode_photo(body.image)[0] if body.image else None
+    if not message and image is None:
         raise HTTPException(status_code=422, detail="message is empty")
     try:
-        return ChatResponse(reply=chat(message, user_id, body.session_id, remember=True))
+        reply, found = chat_reply(message, user_id, body.session_id, remember=True, image=image, lang=body.lang)
+        return ChatResponse(reply=reply, products=found)
     except Exception as error:  # Ollama or the database is down: no stack traces to the user
         print(f"chat failed: {type(error).__name__}: {error}")
         raise HTTPException(status_code=503, detail="The assistant is unavailable right now. Please try again.")
@@ -88,6 +93,8 @@ def chat_endpoint(body: ChatRequest, user_id: int = Depends(current_user_id)) ->
 class HistoryItem(BaseModel):
     role: str
     text: str
+    image: bool = False
+    products: list[dict] = []
 
 
 @app.get("/chat/history", response_model=list[HistoryItem])

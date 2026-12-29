@@ -1,3 +1,4 @@
+
 /* pages.js : the pages, the navigation and the router. */
 (function () {
   'use strict';
@@ -65,7 +66,7 @@
   function renderNav(active) {
     const u = W.user();
     const link = (h, key, id) => `<a href="${h}" class="${active === id ? 'active' : ''}">${t(key)}</a>`;
-    $('#nav').innerHTML = link('#/', 'nav_home', '') + link('#/new', 'nav_new', 'new') + (u ? link('#/orders', 'nav_orders', 'orders') : '') +
+    $('#nav').innerHTML = link('#/', 'nav_home', '') + link('#/products', 'nav_products', 'products') + link('#/new', 'nav_new', 'new') + (u ? link('#/orders', 'nav_orders', 'orders') : '') +
       link('#/track', 'nav_track', 'track') + (u && u.role === 'admin' ? link('#/admin', 'nav_admin', 'admin') : '');
     const th = document.documentElement.dataset.theme;
     $('#tools').innerHTML = `
@@ -709,6 +710,48 @@
     onLeave(() => clearInterval(timer));
   }
 
+  /* ---------------------------------------------------------------- products: sellers add, buyers only view */
+  async function pageProducts(tab) {
+    const my = cur, sell = tab === 'sell';
+    const head = `<h1>${t('prod_title')}</h1><div class="row prod-tabs">
+      <a class="btn small ${sell ? 'ghost' : ''}" href="#/products">${t('prod_browse')}</a>
+      <a class="btn small ${sell ? '' : 'ghost'}" href="#/products/sell">${t('prod_sell')}</a></div>`;
+    if (!sell) {
+      app(head + '<div class="products" id="list"></div>');
+      try {
+        const { products } = await W.api('/products');
+        if (my !== cur) return;
+        $('#list').innerHTML = products.length ? products.map(W.productCard).join('') : `<p class="muted">${t('prod_none')}</p>`;
+      } catch (e) { if (my === cur) $('#list').innerHTML = `<p class="err">${esc(e.msg)}</p>`; }
+      return;
+    }
+    if (!W.user()) return app(head + `<div class="card"><p>${t('prod_login')}</p><a class="btn" href="#/login">${t('login')}</a></div>`);
+    app(head + `<form class="card prod-form" id="prodForm" novalidate>
+      <div class="field"><label for="pType">${t('prod_type')}</label><input class="input" id="pType" maxlength="60" placeholder="${t('prod_type_ph')}"></div>
+      <div class="field"><label for="pName">${t('prod_name')}</label><input class="input" id="pName" maxlength="100" placeholder="${t('prod_name_ph')}"></div>
+      <div class="field"><label for="pImage">${t('prod_image')}</label><input class="input" id="pImage" type="file" accept="image/png,image/jpeg,image/webp"><img id="pPreview" class="prod-preview hidden" alt=""></div>
+      <div class="field"><label for="pDesc">${t('prod_desc')}</label><textarea class="input" id="pDesc" rows="4" maxlength="1000" placeholder="${t('prod_desc_ph')}"></textarea></div>
+      <div class="field"><label for="pPrice">${t('prod_price')}</label><input class="input" id="pPrice" type="number" min="1" step="any" inputmode="decimal"></div>
+      <p class="err" id="pErr" aria-live="polite"></p><button class="btn" id="pSend">${t('prod_add')}</button></form>`);
+    let image = '';
+    $('#pImage').onchange = (e) => {
+      const f = e.target.files[0];
+      image = ''; $('#pPreview').classList.add('hidden');
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => { image = await W.shrink(rd.result); if (my !== cur) return; $('#pPreview').src = image; $('#pPreview').classList.remove('hidden'); };
+      rd.readAsDataURL(f);
+    };
+    $('#prodForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = { type: $('#pType').value.trim(), name: $('#pName').value.trim(), description: $('#pDesc').value.trim(), price: Number($('#pPrice').value), image };
+      if (!body.type || !body.name || !body.description || !(body.price > 0) || !image) { $('#pErr').textContent = t('prod_missing'); return; }
+      $('#pErr').textContent = ''; $('#pSend').disabled = true;
+      try { await W.api('/products', { method: 'POST', body }); W.toast(t('prod_added')); if (my === cur) go('#/products'); }
+      catch (err) { if (my === cur) { $('#pErr').textContent = err.msg; $('#pSend').disabled = false; } }
+    };
+  }
+
   /* ---------------------------------------------------------------- router */
   let booted = false;
   async function boot() {
@@ -729,6 +772,7 @@
     else if (page === 'orders') (parts[1] ? pageOrder(parts[1]) : pageOrders());
     else if (page === 'track') pageTrack(q);
     else if (page === 'admin') pageAdmin();
+    else if (page === 'products') pageProducts(parts[1]);
     else if (page === 'login') pageLogin();
     else if (page === 'signup') pageSignup();
     else pageHome();
